@@ -116,7 +116,7 @@
                 <DropShadowEffect Color="#D1D5DB" BlurRadius="10" ShadowDepth="2" Opacity="0.5"/>
             </Border.Effect>
             <DockPanel>
-                <Button x:Name="btnAddTeacher" Content="➕ Добавить препода" 
+                <Button x:Name="btnAddTeacher" Content="➕ Добавить преподавателя" 
                         DockPanel.Dock="Right" VerticalAlignment="Center" 
                         Style="{StaticResource GhostButton}" Click="btnAddTeacher_Click"/>
 
@@ -134,6 +134,7 @@
             <Button x:Name="btnCancelAll" Content="❌ Отменить всех" Style="{StaticResource SmallRedButton}" Click="btnCancelAll_Click"/>
             <Button x:Name="btnOpenTeachers" Content="👨‍🏫 Список преподавателей" Click="btnOpenTeachers_Click" Margin="20,0,10,0"/>
             <Button x:Name="btnOpenGroups" Content="👥 Группы и сверка" Background="#17a2b8" Click="btnOpenGroups_Click"/>
+            <Button x:Name="btnOpenClassrooms" Content="🏫 Аудитории" Click="btnOpenClassrooms_Click"/>
         </WrapPanel>
 
         <Grid Grid.Row="2">
