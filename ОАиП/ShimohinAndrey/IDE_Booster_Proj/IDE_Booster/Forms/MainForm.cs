@@ -5,6 +5,12 @@ namespace IDE_Booster;
 public partial class MainForm : Form
 {
     private readonly IdeManager _ideManager = new();
+    private readonly SystemMonitor _systemMonitor = new();
+
+    private readonly System.Windows.Forms.Timer _monitorTimer = new()
+    {
+        Interval = 1000
+    };
     private readonly ProcessManager _processManager = new();
     private readonly OptimizationManager _optimizationManager;
 
@@ -14,8 +20,18 @@ public partial class MainForm : Form
 
         _optimizationManager = new OptimizationManager(_processManager);
 
+        _monitorTimer.Tick += (sender, e) =>
+        {
+            UpdateSystemInfo();
+        };
+
+        _monitorTimer.Start();
+
         FormClosing += (sender, e) =>
         {
+            _monitorTimer.Stop();
+            _monitorTimer.Dispose();
+
             _optimizationManager.Stop();
         };
     }
@@ -101,5 +117,41 @@ public partial class MainForm : Form
                 MessageBoxIcon.Error
             );
         }
+    }
+    private void UpdateSystemInfo()
+    {
+        _systemMonitor.Update();
+
+        // CPU
+        double cpu = _systemMonitor.CpuLoad;
+
+        cpuLabel.Text = $"Процессор: {cpu:F1}%";
+        cpuProgressBar.Value = Math.Clamp((int)cpu, 0, 100);
+
+        // RAM
+        double ram = _systemMonitor.RamLoad;
+
+        ramLabel.Text =
+            $"Оперативная память: {_systemMonitor.RamUsedMb:F0} / " +
+            $"{_systemMonitor.RamTotalMb:F0} МБ ({ram:F1}%)";
+
+        ramProgressBar.Value = Math.Clamp((int)ram, 0, 100);
+
+        processCountLabel.Text =
+            $"Запущено процессов: {_systemMonitor.ProcessCount}";
+
+        cpuLabel.ForeColor = GetLoadColor(cpu);
+        ramLabel.ForeColor = GetLoadColor(ram);
+    }
+
+    private Color GetLoadColor(double load)
+    {
+        if (load < 70)
+            return Color.ForestGreen;
+
+        if (load < 90)
+            return Color.DarkOrange;
+
+        return Color.Firebrick;
     }
 }
