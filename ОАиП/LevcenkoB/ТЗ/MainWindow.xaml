@@ -1,84 +1,29 @@
 ﻿<Window x:Class="TeacherScheduleApp.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ITpot - Панель управления" Height="800" Width="1400"
-        Background="#F4F7F6" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+        Title="ITpot - Дашборд" Height="850" Width="1500"
+        Background="#F3F4F6" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
-        <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#20c997"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="12,10"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="BorderThickness" Value="0,0,1,0"/>
-            <Setter Property="BorderBrush" Value="#17a2b8"/>
-        </Style>
-
-        <ControlTemplate x:Key="RoundedButtonTemplate" TargetType="Button">
-            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-        </ControlTemplate>
-
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="#20c997"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="15,10"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Margin" Value="0,0,10,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template" Value="{StaticResource RoundedButtonTemplate}"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#17a2b8"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="SmallGreenButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#28a745"/>
-            <Setter Property="Padding" Value="10,6"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#218838"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="SmallRedButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#dc3545"/>
-            <Setter Property="Padding" Value="10,6"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#c82333"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="GhostButton" TargetType="Button">
+        <Style x:Key="SidebarButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#6B7280"/>
+            <Setter Property="Foreground" Value="#4B5563"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="12,8"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#D1D5DB"/>
+            <Setter Property="Padding" Value="15,10"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="10,1">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#F3F4F6"/>
-                                <Setter Property="Foreground" Value="#1F2937"/>
+                                <Setter TargetName="border" Property="Background" Value="#E0E7FF"/>
+                                <Setter Property="Foreground" Value="#4338CA"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -86,236 +31,267 @@
             </Setter>
         </Style>
 
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#4F46E5"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="15,10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#4338CA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GreenButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Background" Value="#10B981"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#059669"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="RedButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Background" Value="#EF4444"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#DC2626"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#F9FAFB"/>
+            <Setter Property="Foreground" Value="#6B7280"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="#E5E7EB"/>
+        </Style>
+
         <Style TargetType="DataGridRow">
             <Setter Property="Background" Value="White"/>
-            <Setter Property="Height" Value="40"/>
+            <Setter Property="Height" Value="45"/>
             <Style.Triggers>
                 <Trigger Property="AlternationIndex" Value="1">
                     <Setter Property="Background" Value="#F9FAFB"/>
                 </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E0F2FE"/>
+                    <Setter Property="Background" Value="#F3F4F6"/>
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#CCFBF1"/>
-                    <Setter Property="Foreground" Value="#0F172A"/>
+                    <Setter Property="Background" Value="#EEF2FF"/>
+                    <Setter Property="Foreground" Value="#4338CA"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <Style TargetType="TabItem">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#6B7280"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border Name="Border" BorderThickness="0,0,0,3" BorderBrush="Transparent" Padding="15,10">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Border" Property="BorderBrush" Value="#4F46E5"/>
+                                <Setter Property="Foreground" Value="#4F46E5"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="#4F46E5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <Border Grid.Row="0" Background="White" Padding="15" CornerRadius="8" Margin="0,0,0,15">
-            <Border.Effect>
-                <DropShadowEffect Color="#D1D5DB" BlurRadius="10" ShadowDepth="2" Opacity="0.5"/>
-            </Border.Effect>
-            <DockPanel>
-                <Button x:Name="btnAddTeacher" Content="➕ Добавить преподавателя" 
-                        DockPanel.Dock="Right" VerticalAlignment="Center" 
-                        Style="{StaticResource GhostButton}" Click="btnAddTeacher_Click"/>
-
-                <Border DockPanel.Dock="Left" Background="#8E24AA" Width="110" Height="40" CornerRadius="6">
-                    <TextBlock Text="ITpot" Foreground="White" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <TextBlock Text="Менеджер расписаний" Foreground="#1F2937" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Margin="20,0,0,0"/>
-            </DockPanel>
-        </Border>
-
-        <WrapPanel Grid.Row="1" Margin="0,0,0,15">
-            <Button x:Name="btnLoadData" Content="🔄 Обновить" Click="btnLoadData_Click"/>
-            <Button x:Name="btnLoadWorkload" Content="📊 Нагрузка" Click="btnLoadWorkload_Click"/>
-            <Button x:Name="btnMarkAll" Content="✅ Отметить всех" Style="{StaticResource SmallGreenButton}" Click="btnMarkAll_Click"/>
-            <Button x:Name="btnCancelAll" Content="❌ Отменить всех" Style="{StaticResource SmallRedButton}" Click="btnCancelAll_Click"/>
-            <Button x:Name="btnOpenTeachers" Content="👨‍🏫 Список преподавателей" Click="btnOpenTeachers_Click" Margin="20,0,10,0"/>
-            <Button x:Name="btnOpenGroups" Content="👥 Группы и сверка" Background="#17a2b8" Click="btnOpenGroups_Click"/>
-            <Button x:Name="btnOpenClassrooms" Content="🏫 Аудитории" Click="btnOpenClassrooms_Click"/>
-            <Button x:Name="btnOpenSubjects" Content="📚 Дисциплины" Click="btnOpenSubjects_Click"/>
-            <Button x:Name="btnOpenHolidays" Content="📅 Праздничные дни" Click="btnOpenHolidays_Click"/>
-            <Button x:Name="btnOpenGroupLoad" Content="📘 Учебная нагрузка" Click="btnOpenGroupLoad_Click"/>
-            <Button x:Name="btnAddLesson" Content="➕ Добавить пару" Background="#28a745" Click="btnAddLesson_Click"/>
-        </WrapPanel>
-
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="3*"/>
-                <ColumnDefinition Width="1.2*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Grid.Column="0" Background="White" CornerRadius="8" Margin="0,0,15,0">
-                <Border.Effect>
-                    <DropShadowEffect Color="#D1D5DB" BlurRadius="10" ShadowDepth="2" Opacity="0.5"/>
-                </Border.Effect>
-                <DataGrid x:Name="ScheduleDataGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" FontSize="14"
-                          Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E5E7EB"
-                          RowHeaderWidth="0" AlternationCount="2">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Преподаватель" Binding="{Binding Преподаватель}" Width="180"/>
-                        <DataGridTextColumn Header="Предмет" Binding="{Binding Предмет}" Width="*"/>
-                        <DataGridTextColumn Header="Тип" Binding="{Binding Тип}" Width="100">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#17a2b8"/>
-                                    <Setter Property="FontWeight" Value="Bold"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-                        <DataGridTextColumn Header="Аудитория" Binding="{Binding Аудитория}" Width="90"/>
-                        <DataGridTextColumn Header="Группа" Binding="{Binding Группа}" Width="80">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="FontWeight" Value="Bold"/>
-                                    <Setter Property="Foreground" Value="#8E24AA"/>
-                                    <Setter Property="VerticalAlignment" Value="Center"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-                        <DataGridTextColumn Header="Дата" Binding="{Binding Дата, StringFormat='\{0:dd.MM.yyyy\}'}" Width="90"/>
-                        <DataGridTextColumn Header="Время" Binding="{Binding Время}" Width="110"/>
-                        <DataGridTextColumn Header="Акад. часы" Binding="{Binding АкадЧасы, StringFormat={}{0:F1}}" Width="90"/>
-
-                        <DataGridTemplateColumn Header="Действия" Width="100">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-
-                                        <Button Content="✔" FontSize="16" FontWeight="Bold" 
-                                                Width="32" Height="28" Margin="0,0,5,0" Cursor="Hand"
-                                                Tag="{Binding ID}" Click="btnRowDone_Click">
-                                            <Button.Style>
-                                                <Style TargetType="Button">
-                                                    <Setter Property="Background" Value="White"/>
-                                                    <Setter Property="Foreground" Value="#9CA3AF"/>
-                                                    <Setter Property="BorderBrush" Value="#D1D5DB"/>
-                                                    <Setter Property="BorderThickness" Value="1"/>
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="Button">
-                                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
-                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                </Border>
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Статус}" Value="проведено">
-                                                            <Setter Property="Background" Value="#28a745"/>
-                                                            <Setter Property="Foreground" Value="White"/>
-                                                            <Setter Property="BorderBrush" Value="#28a745"/>
-                                                        </DataTrigger>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="BorderBrush" Value="#28a745"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                        </Button>
-
-                                        <Button Content="✖" FontSize="14" FontWeight="Bold" 
-                                                Width="32" Height="28" Cursor="Hand"
-                                                Tag="{Binding ID}" Click="btnRowCancel_Click">
-                                            <Button.Style>
-                                                <Style TargetType="Button">
-                                                    <Setter Property="Background" Value="White"/>
-                                                    <Setter Property="Foreground" Value="#9CA3AF"/>
-                                                    <Setter Property="BorderBrush" Value="#D1D5DB"/>
-                                                    <Setter Property="BorderThickness" Value="1"/>
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="Button">
-                                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
-                                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                </Border>
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Статус}" Value="отменено">
-                                                            <Setter Property="Background" Value="#dc3545"/>
-                                                            <Setter Property="Foreground" Value="White"/>
-                                                            <Setter Property="BorderBrush" Value="#dc3545"/>
-                                                        </DataTrigger>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="BorderBrush" Value="#dc3545"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                        </Button>
-
-                                    </StackPanel>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Border>
-
-            <Grid Grid.Column="1">
+        <!-- ЛЕВОЕ МЕНЮ -->
+        <Border Grid.Column="0" Background="White" BorderThickness="0,0,1,0" BorderBrush="#E5E7EB">
+            <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="1*"/>
-                    <RowDefinition Height="1*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="White" CornerRadius="8" Margin="0,0,0,10">
-                    <Border.Effect>
-                        <DropShadowEffect Color="#D1D5DB" BlurRadius="10" ShadowDepth="2" Opacity="0.5"/>
-                    </Border.Effect>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="📊 Загруженность:" FontWeight="Bold" FontSize="15" Margin="15,10,0,5" Foreground="#1F2937"/>
-                        <DataGrid x:Name="WorkloadDataGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" 
-                                  Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E5E7EB"
-                                  RowHeaderWidth="0" AlternationCount="2" FontSize="12" Margin="5"/>
-                    </Grid>
+                <Border Background="#4F46E5" Height="60" Margin="20,20,20,20" CornerRadius="10">
+                    <TextBlock Text="ITpot" Foreground="White" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
 
-                <Border Grid.Row="1" Background="White" CornerRadius="8">
-                    <Border.Effect>
-                        <DropShadowEffect Color="#D1D5DB" BlurRadius="10" ShadowDepth="2" Opacity="0.5"/>
-                    </Border.Effect>
-                    <Grid>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="ДЕЙСТВИЯ" Foreground="#9CA3AF" FontSize="11" FontWeight="Bold" Margin="25,0,0,10"/>
+                        <Button x:Name="btnLoadData" Content="🔄 Обновить данные" Style="{StaticResource SidebarButton}" Click="btnLoadData_Click"/>
+                        <Button x:Name="btnLoadWorkload" Content="📊 Сводка нагрузки" Style="{StaticResource SidebarButton}" Click="btnLoadWorkload_Click"/>
+
+                        <TextBlock Text="УПРАВЛЕНИЕ" Foreground="#9CA3AF" FontSize="11" FontWeight="Bold" Margin="25,15,0,10"/>
+                        <Button x:Name="btnOpenTeachers" Content="👨‍🏫 Преподаватели" Style="{StaticResource SidebarButton}" Click="btnOpenTeachers_Click"/>
+                        <Button x:Name="btnOpenGroups" Content="👥 Группы и сверка" Style="{StaticResource SidebarButton}" Click="btnOpenGroups_Click"/>
+                        <Button x:Name="btnClassrooms" Content="🚪 Аудитории" Style="{StaticResource SidebarButton}" Click="btnClassrooms_Click"/>
+                        <Button x:Name="btnSubjects" Content="📚 Дисциплины" Style="{StaticResource SidebarButton}" Click="btnSubjects_Click"/>
+                        <Button x:Name="btnHolidays" Content="📅 Праздничные дни" Style="{StaticResource SidebarButton}" Click="btnHolidays_Click"/>
+                        <Button x:Name="btnGroupLoad" Content="⏱ Учебная нагрузка" Style="{StaticResource SidebarButton}" Click="btnGroupLoad_Click"/>
+
+                        <TextBlock Text="ДОБАВЛЕНИЕ" Foreground="#9CA3AF" FontSize="11" FontWeight="Bold" Margin="25,15,0,10"/>
+                        <Button x:Name="btnAddLesson" Content="➕ Добавить пару" Style="{StaticResource SidebarButton}" Click="btnAddLesson_Click"/>
+                        <Button x:Name="btnAddTeacher" Content="➕ Добавить препода" Style="{StaticResource SidebarButton}" Click="btnAddTeacher_Click"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="2" Margin="10,10,10,20">
+                    <Button x:Name="btnMarkAll" Content="✅ Отметить всех" Style="{StaticResource GreenButton}" Click="btnMarkAll_Click" Margin="0,0,0,5"/>
+                    <Button x:Name="btnCancelAll" Content="❌ Отменить всех" Style="{StaticResource RedButton}" Click="btnCancelAll_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ПРАВАЯ ЧАСТЬ -->
+        <Grid Grid.Column="1" Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="Менеджер расписаний ITpot" FontSize="24" FontWeight="Bold" Foreground="#111827" Margin="0,0,0,20"/>
+
+            <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+
+                <!-- ВКЛАДКА 1: РАСПИСАНИЕ -->
+                <TabItem Header="Расписание">
+                    <Grid Margin="0,15,0,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="📝 Зачёты и Экзамены:" FontWeight="Bold" FontSize="15" Margin="15,10,0,5" Foreground="#1F2937"/>
-                        <DataGrid x:Name="AssessmentsDataGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" 
-                                  Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E5E7EB"
-                                  RowHeaderWidth="0" AlternationCount="2" FontSize="12" Margin="5">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Дата" Binding="{Binding Дата, StringFormat='\{0:dd.MM.yyyy\}'}" Width="80"/>
-                                <DataGridTextColumn Header="Группа" Binding="{Binding Группа}" Width="60">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="Foreground" Value="#8E24AA"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                                <DataGridTextColumn Header="Дисциплина" Binding="{Binding Дисциплина}" Width="*"/>
-                                <DataGridTextColumn Header="Тип" Binding="{Binding Тип}" Width="70">
-                                    <DataGridTextColumn.ElementStyle>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#dc3545"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                        </Style>
-                                    </DataGridTextColumn.ElementStyle>
-                                </DataGridTextColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
+
+                        <!-- Переключатель вида -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <RadioButton x:Name="rbList" Content="Списком" IsChecked="True" Margin="0,0,15,0" FontSize="14" Checked="View_Changed"/>
+                            <RadioButton x:Name="rbGrid" Content="Сеткой (Неделя)" FontSize="14" Checked="View_Changed"/>
+                        </StackPanel>
+
+                        <!-- Таблица списком -->
+                        <Border x:Name="pnlList" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
+                            <DataGrid x:Name="ScheduleDataGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" FontSize="14"
+                                      Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F3F4F6"
+                                      RowHeaderWidth="0" AlternationCount="2">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Преподаватель" Binding="{Binding Преподаватель}" Width="180">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="Margin" Value="15,0"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Header="Предмет" Binding="{Binding Предмет}" Width="*"/>
+                                    <DataGridTextColumn Header="Тип" Binding="{Binding Тип}" Width="90"/>
+                                    <DataGridTextColumn Header="Аудитория" Binding="{Binding Аудитория}" Width="90"/>
+                                    <DataGridTextColumn Header="Группа" Binding="{Binding Группа}" Width="90"/>
+                                    <DataGridTextColumn Header="Дата" Binding="{Binding Дата, StringFormat='\{0:dd.MM.yyyy\}'}" Width="100"/>
+                                    <DataGridTextColumn Header="Время" Binding="{Binding Время}" Width="120"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <!-- Сетка на неделю -->
+                        <Border x:Name="pnlGrid" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1" Visibility="Collapsed">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <!-- Сюда C# будет динамически вставлять элементы -->
+                                <Grid x:Name="WeekGrid" Margin="10">
+                                    <!-- Заголовки дней недели -->
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="80"/>
+                                        <!-- Время -->
+                                        <ColumnDefinition Width="*"/>
+                                        <!-- Пн -->
+                                        <ColumnDefinition Width="*"/>
+                                        <!-- Вт -->
+                                        <ColumnDefinition Width="*"/>
+                                        <!-- Ср -->
+                                        <ColumnDefinition Width="*"/>
+                                        <!-- Чт -->
+                                        <ColumnDefinition Width="*"/>
+                                        <!-- Пт -->
+                                        <ColumnDefinition Width="*"/>
+                                        <!-- Сб -->
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Время" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+                                    <Border Grid.Column="1" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Пн" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+                                    <Border Grid.Column="2" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Вт" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+                                    <Border Grid.Column="3" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Ср" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+                                    <Border Grid.Column="4" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Чт" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+                                    <Border Grid.Column="5" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Пт" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+                                    <Border Grid.Column="6" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
+                                        <TextBlock Text="Сб" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
+                                    </Border>
+
+                                    <!-- Сюда C# добавит строки для пар -->
+                                </Grid>
+                            </ScrollViewer>
+                        </Border>
                     </Grid>
-                </Border>
-            </Grid>
+                </TabItem>
+
+                <!-- ВКЛАДКА 2: НАГРУЗКА -->
+                <TabItem Header="Нагрузка">
+                    <Border Margin="0,15,0,0" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
+                        <DataGrid x:Name="WorkloadDataGrid" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" 
+                                  Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F3F4F6"
+                                  RowHeaderWidth="0" AlternationCount="2" FontSize="14"/>
+                    </Border>
+                </TabItem>
+
+                <!-- ВКЛАДКА 3: ЗАЧЁТЫ -->
+                <TabItem Header="Зачёты и Экзамены">
+                    <Border Margin="0,15,0,0" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
+                        <DataGrid x:Name="AssessmentsDataGrid" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" 
+                                  Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F3F4F6"
+                                  RowHeaderWidth="0" AlternationCount="2" FontSize="14"/>
+                    </Border>
+                </TabItem>
+
+            </TabControl>
         </Grid>
     </Grid>
 </Window>
