@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace IDE_Booster.Enums
+namespace IDE_Booster
 {
     internal class OptimizationMode
     {
