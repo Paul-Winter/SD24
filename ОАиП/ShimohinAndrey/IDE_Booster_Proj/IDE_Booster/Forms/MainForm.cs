@@ -144,6 +144,72 @@ public partial class MainForm : Form
         ramLabel.ForeColor = GetLoadColor(ram);
     }
 
+    private void findIdeButton_Click(object? sender, EventArgs e)
+    {
+        findIdeButton.Enabled = false;
+        findIdeButton.Text = "Поиск...";
+
+        try
+        {
+            List<IdeInfo> foundIDEs = _ideManager.FindInstalledIDEs();
+
+            ideComboBox.Items.Clear();
+
+            foreach (IdeInfo ide in foundIDEs)
+            {
+                ideComboBox.Items.Add(ide);
+            }
+
+            if (foundIDEs.Count > 0)
+            {
+                ideComboBox.SelectedIndex = 0;
+
+                MessageBox.Show(
+                    $"Найдено IDE: {foundIDEs.Count}",
+                    "IDE Booster",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            }
+            else
+            {
+                MessageBox.Show(
+                    "Установленные IDE не найдены. Попробуйте выбрать программу вручную.",
+                    "Поиск завершён",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Ошибка поиска IDE: {ex.Message}",
+                "Ошибка",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+        }
+        finally
+        {
+            findIdeButton.Enabled = true;
+            findIdeButton.Text = "Найти IDE";
+        }
+    }
+
+    private void ideComboBox_SelectedIndexChanged(
+        object? sender,
+        EventArgs e)
+    {
+        if (ideComboBox.SelectedItem is not IdeInfo selectedIde)
+            return;
+
+        _ideManager.SetSelectedIde(selectedIde.FilePath);
+
+        nameLabel.Text = _ideManager.GetIdeStatus();
+        pathLabel.Text = $"Путь: {_ideManager.SelectedIdePath}";
+    }
+
     private Color GetLoadColor(double load)
     {
         if (load < 70)

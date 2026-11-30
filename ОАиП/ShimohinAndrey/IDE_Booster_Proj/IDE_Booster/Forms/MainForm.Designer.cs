@@ -19,7 +19,8 @@ namespace IDE_Booster
         private Label cpuLabel = null!;
         private Label ramLabel = null!;
         private Label processCountLabel = null!;
-
+        private Button findIdeButton = null!;
+        private ComboBox ideComboBox = null!;
         private ProgressBar cpuProgressBar = null!;
         private ProgressBar ramProgressBar = null!;
         /// <summary>
@@ -55,6 +56,8 @@ namespace IDE_Booster
             processCountLabel = new Label();
             cpuProgressBar = new ProgressBar();
             ramProgressBar = new ProgressBar();
+            findIdeButton = new Button();
+            ideComboBox = new ComboBox();
             SuspendLayout();
             // 
             // selectButton
@@ -165,11 +168,32 @@ namespace IDE_Booster
             ramProgressBar.Size = new Size(306, 17);
             ramProgressBar.TabIndex = 10;
             // 
+            // findIdeButton
+            // 
+            findIdeButton.Location = new Point(400, 155);
+            findIdeButton.Name = "findIdeButton";
+            findIdeButton.Size = new Size(150, 35);
+            findIdeButton.TabIndex = 0;
+            findIdeButton.Text = "Найти IDE";
+            findIdeButton.UseVisualStyleBackColor = true;
+            findIdeButton.Click += findIdeButton_Click;
+            // 
+            // ideComboBox
+            // 
+            ideComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            ideComboBox.Location = new Point(26, 131);
+            ideComboBox.Name = "ideComboBox";
+            ideComboBox.Size = new Size(350, 25);
+            ideComboBox.TabIndex = 1;
+            ideComboBox.SelectedIndexChanged += ideComboBox_SelectedIndexChanged;
+            // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(710, 508);
+            Controls.Add(findIdeButton);
+            Controls.Add(ideComboBox);
             Controls.Add(selectButton);
             Controls.Add(launchButton);
             Controls.Add(nameLabel);
