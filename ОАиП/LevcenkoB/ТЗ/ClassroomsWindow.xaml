@@ -1,0 +1,114 @@
+<Window x:Class="TeacherScheduleApp.ClassroomsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Управление аудиториями" Height="650" Width="1050"
+        MinHeight="550" MinWidth="850"
+        WindowStartupLocation="CenterOwner"
+        Background="#F4F7F6" FontFamily="Segoe UI">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#20C997"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="Margin" Value="0,5,0,12"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="Margin" Value="0,5,0,12"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#20C997"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="10"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="White" CornerRadius="8" Padding="16" Margin="0,0,0,15">
+            <StackPanel>
+                <TextBlock Text="Аудитории" FontSize="23" FontWeight="Bold" Foreground="#1F2937"/>
+                <TextBlock Text="Добавление, изменение и удаление аудиторий" Foreground="#6B7280" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2.1*"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="12" Margin="0,0,15,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Content="Обновить" Click="RefreshButton_Click"/>
+                        <Button Content="Очистить форму" Background="#64748B" Click="ClearButton_Click"/>
+                    </StackPanel>
+                    <DataGrid x:Name="ClassroomsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                              GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                              RowHeaderWidth="0" SelectionChanged="ClassroomsGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ID" Binding="{Binding id}" Width="55"/>
+                            <DataGridTextColumn Header="Номер" Binding="{Binding number}" Width="*"/>
+                            <DataGridTextColumn Header="Вместимость" Binding="{Binding capacity}" Width="100"/>
+                            <DataGridTextColumn Header="Тип" Binding="{Binding room_type}" Width="130"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="18">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="FormTitle" Text="Новая аудитория" FontSize="19" FontWeight="Bold" Margin="0,0,0,15"/>
+
+                        <TextBlock Text="Номер аудитории" FontWeight="SemiBold"/>
+                        <TextBox x:Name="NumberTextBox" MaxLength="30" ToolTip="Например: 101, Хим-1, Спортзал"/>
+                        <TextBlock Text="Номер или название аудитории, например 101 или Хим-1." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,-8,0,8"/>
+
+                        <TextBlock Text="Вместимость (человек)" FontWeight="SemiBold"/>
+                        <TextBox x:Name="CapacityTextBox" MaxLength="5" ToolTip="Только целое число, например 30"/>
+                        <TextBlock Text="Количество посадочных мест. Только целое положительное число, например 30." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,-8,0,8"/>
+
+                        <TextBlock Text="Тип аудитории" FontWeight="SemiBold"/>
+                        <ComboBox x:Name="RoomTypeComboBox" IsEditable="True" ToolTip="Выберите тип или введите свой">
+                            <ComboBoxItem Content="Обычная" IsSelected="True"/>
+                            <ComboBoxItem Content="Компьютерный класс"/>
+                            <ComboBoxItem Content="Лаборатория"/>
+                            <ComboBoxItem Content="Спортзал"/>
+                            <ComboBoxItem Content="Актовый зал"/>
+                        </ComboBox>
+
+                        <TextBlock Text="Оборудование" FontWeight="SemiBold"/>
+                        <TextBox x:Name="EquipmentTextBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="Например: 15 компьютеров, проектор, доска"/>
+                        <TextBlock Text="Перечислите оборудование обычным текстом, например: проектор, 15 ПК." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,-8,0,8"/>
+
+                        <TextBlock Text="Примечание" FontWeight="SemiBold"/>
+                        <TextBox x:Name="NotesTextBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="Любая дополнительная информация"/>
+                        <TextBlock Text="Необязательное поле." Foreground="#64748B" FontSize="11" Margin="0,-8,0,8"/>
+
+                        <Button Content="Сохранить" Click="SaveButton_Click" Margin="0,5,0,8"/>
+                        <Button Content="Удалить выбранную" Background="#DC3545" Click="DeleteButton_Click"/>
+                        <TextBlock Text="Для старых аудиторий вместимость может быть не указана. Заполните её, чтобы позднее приложение могло проверять размещение групп."
+                                   Foreground="#6B7280" TextWrapping="Wrap" FontSize="12" Margin="0,15,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

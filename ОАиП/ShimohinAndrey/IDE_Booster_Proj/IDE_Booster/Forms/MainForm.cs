@@ -5,13 +5,82 @@ namespace IDE_Booster;
 public partial class MainForm : Form
 {
     private readonly IdeManager _ideManager = new();
+    private readonly SystemMonitor _systemMonitor = new();
+
+    private readonly System.Windows.Forms.Timer _monitorTimer = new()
+    {
+        Interval = 1000
+    };
+    private readonly ProcessManager _processManager = new();
+    private readonly OptimizationManager _optimizationManager;
 
     public MainForm()
     {
         InitializeComponent();
+
+        _optimizationManager = new OptimizationManager(_processManager);
+
+        _monitorTimer.Tick += (sender, e) =>
+        {
+            UpdateSystemInfo();
+        };
+
+        _monitorTimer.Start();
+
+        FormClosing += (sender, e) =>
+        {
+            _monitorTimer.Stop();
+            _monitorTimer.Dispose();
+
+            _optimizationManager.Stop();
+        };
     }
 
-    // Выбор IDE
+    private void boostButton_Click(object? sender, EventArgs e)
+    {
+        if (!_ideManager.IsIdeSelected())
+        {
+            MessageBox.Show("Сначала выберите IDE!");
+            return;
+        }
+
+        if (_optimizationManager.IsActive)
+        {
+            MessageBox.Show("Оптимизация уже запущена.");
+            return;
+        }
+
+        bool result = _optimizationManager.Start(
+            _ideManager.SelectedIdeName
+        );
+
+        if (result)
+        {
+            statusLabel.Text = "Статус: буст активен";
+
+            MessageBox.Show(
+                "Приоритет IDE успешно повышен!",
+                "IDE Booster"
+            );
+        }
+        else
+        {
+            MessageBox.Show(
+                "Не удалось найти запущенную IDE или изменить её приоритет. Запустите IDE и попробуйте снова.",
+                "Ошибка"
+            );
+        }
+    }
+
+    private void stopButton_Click(object? sender, EventArgs e)
+    {
+        _optimizationManager.Stop();
+
+        statusLabel.Text = "Статус: оптимизация остановлена";
+
+        MessageBox.Show("Исходные приоритеты восстановлены.");
+    }
+
     private void selectButton_Click(object? sender, EventArgs e)
     {
         if (_ideManager.SelectIde())
@@ -21,7 +90,6 @@ public partial class MainForm : Form
         }
     }
 
-    // Запуск IDE
     private void launchButton_Click(object? sender, EventArgs e)
     {
         if (!_ideManager.IsIdeSelected())
@@ -49,5 +117,107 @@ public partial class MainForm : Form
                 MessageBoxIcon.Error
             );
         }
+    }
+    private void UpdateSystemInfo()
+    {
+        _systemMonitor.Update();
+
+        // CPU
+        double cpu = _systemMonitor.CpuLoad;
+
+        cpuLabel.Text = $"Процессор: {cpu:F1}%";
+        cpuProgressBar.Value = Math.Clamp((int)cpu, 0, 100);
+
+        // RAM
+        double ram = _systemMonitor.RamLoad;
+
+        ramLabel.Text =
+            $"Оперативная память: {_systemMonitor.RamUsedMb:F0} / " +
+            $"{_systemMonitor.RamTotalMb:F0} МБ ({ram:F1}%)";
+
+        ramProgressBar.Value = Math.Clamp((int)ram, 0, 100);
+
+        processCountLabel.Text =
+            $"Запущено процессов: {_systemMonitor.ProcessCount}";
+
+        cpuLabel.ForeColor = GetLoadColor(cpu);
+        ramLabel.ForeColor = GetLoadColor(ram);
+    }
+
+    private void findIdeButton_Click(object? sender, EventArgs e)
+    {
+        findIdeButton.Enabled = false;
+        findIdeButton.Text = "Поиск...";
+
+        try
+        {
+            List<IdeInfo> foundIDEs = _ideManager.FindInstalledIDEs();
+
+            ideComboBox.Items.Clear();
+
+            foreach (IdeInfo ide in foundIDEs)
+            {
+                ideComboBox.Items.Add(ide);
+            }
+
+            if (foundIDEs.Count > 0)
+            {
+                ideComboBox.SelectedIndex = 0;
+
+                MessageBox.Show(
+                    $"Найдено IDE: {foundIDEs.Count}",
+                    "IDE Booster",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            }
+            else
+            {
+                MessageBox.Show(
+                    "Установленные IDE не найдены. Попробуйте выбрать программу вручную.",
+                    "Поиск завершён",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Ошибка поиска IDE: {ex.Message}",
+                "Ошибка",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+        }
+        finally
+        {
+            findIdeButton.Enabled = true;
+            findIdeButton.Text = "Найти IDE";
+        }
+    }
+
+    private void ideComboBox_SelectedIndexChanged(
+        object? sender,
+        EventArgs e)
+    {
+        if (ideComboBox.SelectedItem is not IdeInfo selectedIde)
+            return;
+
+        _ideManager.SetSelectedIde(selectedIde.FilePath);
+
+        nameLabel.Text = _ideManager.GetIdeStatus();
+        pathLabel.Text = $"Путь: {_ideManager.SelectedIdePath}";
+    }
+
+    private Color GetLoadColor(double load)
+    {
+        if (load < 70)
+            return Color.ForestGreen;
+
+        if (load < 90)
+            return Color.DarkOrange;
+
+        return Color.Firebrick;
     }
 }
