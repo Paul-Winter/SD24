@@ -17,6 +17,14 @@ namespace TeacherScheduleApp
             LoadTeacherInfo();
         }
 
+        private void btnEditTeacher_Click(object sender, RoutedEventArgs e)
+        {
+            TeacherEditWindow editWindow = new TeacherEditWindow(currentTeacherId);
+            editWindow.Owner = this;
+            if (editWindow.ShowDialog() == true)
+                LoadTeacherInfo();
+        }
+
         private void LoadTeacherInfo()
         {
             try

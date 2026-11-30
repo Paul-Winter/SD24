@@ -1,4 +1,4 @@
-﻿<Window x:Class="TeacherScheduleApp.ClassroomsWindow"
+<Window x:Class="TeacherScheduleApp.ClassroomsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Управление аудиториями" Height="650" Width="1050"
@@ -78,13 +78,15 @@
                         <TextBlock x:Name="FormTitle" Text="Новая аудитория" FontSize="19" FontWeight="Bold" Margin="0,0,0,15"/>
 
                         <TextBlock Text="Номер аудитории" FontWeight="SemiBold"/>
-                        <TextBox x:Name="NumberTextBox" MaxLength="30"/>
+                        <TextBox x:Name="NumberTextBox" MaxLength="30" ToolTip="Например: 101, Хим-1, Спортзал"/>
+                        <TextBlock Text="Номер или название аудитории, например 101 или Хим-1." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,-8,0,8"/>
 
                         <TextBlock Text="Вместимость (человек)" FontWeight="SemiBold"/>
-                        <TextBox x:Name="CapacityTextBox" MaxLength="5"/>
+                        <TextBox x:Name="CapacityTextBox" MaxLength="5" ToolTip="Только целое число, например 30"/>
+                        <TextBlock Text="Количество посадочных мест. Только целое положительное число, например 30." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,-8,0,8"/>
 
                         <TextBlock Text="Тип аудитории" FontWeight="SemiBold"/>
-                        <ComboBox x:Name="RoomTypeComboBox" IsEditable="True">
+                        <ComboBox x:Name="RoomTypeComboBox" IsEditable="True" ToolTip="Выберите тип или введите свой">
                             <ComboBoxItem Content="Обычная" IsSelected="True"/>
                             <ComboBoxItem Content="Компьютерный класс"/>
                             <ComboBoxItem Content="Лаборатория"/>
@@ -93,10 +95,12 @@
                         </ComboBox>
 
                         <TextBlock Text="Оборудование" FontWeight="SemiBold"/>
-                        <TextBox x:Name="EquipmentTextBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBox x:Name="EquipmentTextBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="Например: 15 компьютеров, проектор, доска"/>
+                        <TextBlock Text="Перечислите оборудование обычным текстом, например: проектор, 15 ПК." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,-8,0,8"/>
 
                         <TextBlock Text="Примечание" FontWeight="SemiBold"/>
-                        <TextBox x:Name="NotesTextBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                        <TextBox x:Name="NotesTextBox" Height="65" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="Любая дополнительная информация"/>
+                        <TextBlock Text="Необязательное поле." Foreground="#64748B" FontSize="11" Margin="0,-8,0,8"/>
 
                         <Button Content="Сохранить" Click="SaveButton_Click" Margin="0,5,0,8"/>
                         <Button Content="Удалить выбранную" Background="#DC3545" Click="DeleteButton_Click"/>
