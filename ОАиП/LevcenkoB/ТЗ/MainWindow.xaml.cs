@@ -176,13 +176,6 @@ namespace TeacherScheduleApp
             groupsWindow.ShowDialog();
         }
 
-        private void btnOpenClassrooms_Click(object sender, RoutedEventArgs e)
-        {
-            ClassroomsWindow classroomsWindow = new ClassroomsWindow();
-            classroomsWindow.Owner = this;
-            classroomsWindow.ShowDialog();
-        }
-
         private void btnLoadWorkload_Click(object sender, RoutedEventArgs e)
         {
             try
