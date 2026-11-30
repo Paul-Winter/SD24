@@ -1,3 +1,4 @@
+using IDE_Booster.Monitoring;
 using System.Xml;
 
 namespace IDE_Booster;
@@ -6,6 +7,7 @@ public partial class MainForm : Form
 {
     private readonly IdeManager _ideManager = new();
     private readonly SystemMonitor _systemMonitor = new();
+    private readonly ProcessMonitor _processMonitor = new();
 
     private readonly System.Windows.Forms.Timer _monitorTimer = new()
     {
@@ -142,6 +144,8 @@ public partial class MainForm : Form
 
         cpuLabel.ForeColor = GetLoadColor(cpu);
         ramLabel.ForeColor = GetLoadColor(ram);
+
+        UpdateProcessList();
     }
 
     private void findIdeButton_Click(object? sender, EventArgs e)
@@ -209,6 +213,83 @@ public partial class MainForm : Form
         nameLabel.Text = _ideManager.GetIdeStatus();
         pathLabel.Text = $"Путь: {_ideManager.SelectedIdePath}";
     }
+
+
+    private void UpdateProcessList()
+    {
+        List<ProcessUsageInfo> processes =
+            _processMonitor.GetTopProcesses(
+                _systemMonitor.RamTotalMb,
+                20
+            );
+
+        processListView.BeginUpdate();
+
+        try
+        {
+            processListView.Items.Clear();
+
+            foreach (ProcessUsageInfo process in processes)
+            {
+                ListViewItem item = new(process.Name);
+
+                item.SubItems.Add(
+                    $"{process.CpuPercent:F1}%"
+                );
+
+                item.SubItems.Add(
+                    $"{process.MemoryMb:F0} МБ ({process.MemoryPercent:F1}%)"
+                );
+
+                item.SubItems.Add(
+                    process.ProcessId.ToString()
+                );
+
+                item.UseItemStyleForSubItems = false;
+
+                item.SubItems[1].BackColor =
+                    GetUsageBackground(process.CpuPercent);
+
+                item.SubItems[1].ForeColor =
+                    GetUsageForeground(process.CpuPercent);
+
+                item.SubItems[2].BackColor =
+                    GetUsageBackground(process.MemoryPercent);
+
+                item.SubItems[2].ForeColor =
+                    GetUsageForeground(process.MemoryPercent);
+
+                processListView.Items.Add(item);
+            }
+        }
+        finally
+        {
+            processListView.EndUpdate();
+        }
+    }
+
+    private Color GetUsageBackground(double usage)
+    {
+        if (usage < 5)
+            return Color.Honeydew;
+
+        if (usage < 15)
+            return Color.LemonChiffon;
+
+        return Color.MistyRose;
+    }
+
+    private Color GetUsageForeground(double usage)
+    {
+        if (usage < 5)
+            return Color.DarkGreen;
+
+        if (usage < 15)
+            return Color.DarkOrange;
+
+        return Color.DarkRed;
+    }
+
 
     private Color GetLoadColor(double load)
     {
