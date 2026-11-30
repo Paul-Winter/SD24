@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="../IDE_Booster_Load_Check/IDE_Booster_Load_Check.csproj" Id="2f2f09dc-00e7-4814-b033-6c2455683d1f" />
   <Project Path="IDE_Booster.csproj" />
 </Solution>

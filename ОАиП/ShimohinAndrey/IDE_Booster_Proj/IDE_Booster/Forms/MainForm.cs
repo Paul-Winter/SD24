@@ -8,7 +8,8 @@ public partial class MainForm : Form
     private readonly IdeManager _ideManager = new();
     private readonly SystemMonitor _systemMonitor = new();
     private readonly ProcessMonitor _processMonitor = new();
-
+    private int _sortColumn = 2;
+    private bool _sortAscending = false;
     private readonly System.Windows.Forms.Timer _monitorTimer = new()
     {
         Interval = 1000
@@ -19,7 +20,7 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
-
+        processListView.ColumnClick += ProcessListView_ColumnClick;
         _optimizationManager = new OptimizationManager(_processManager);
 
         _monitorTimer.Tick += (sender, e) =>
@@ -213,7 +214,22 @@ public partial class MainForm : Form
         nameLabel.Text = _ideManager.GetIdeStatus();
         pathLabel.Text = $"Путь: {_ideManager.SelectedIdePath}";
     }
+    private void ProcessListView_ColumnClick(
+    object? sender,
+    ColumnClickEventArgs e)
+    {
+        if (_sortColumn == e.Column)
+        {
+            _sortAscending = !_sortAscending;
+        }
+        else
+        {
+            _sortColumn = e.Column;
+            _sortAscending = true;
+        }
 
+        UpdateProcessList();
+    }
 
     private void UpdateProcessList()
     {
@@ -232,7 +248,9 @@ public partial class MainForm : Form
             foreach (ProcessUsageInfo process in processes)
             {
                 ListViewItem item = new(process.Name);
+                item.Tag = process;
 
+                processListView.Sort();
                 item.SubItems.Add(
                     $"{process.CpuPercent:F1}%"
                 );
@@ -260,6 +278,10 @@ public partial class MainForm : Form
                     GetUsageForeground(process.MemoryPercent);
 
                 processListView.Items.Add(item);
+                
+                processListView.ListViewItemSorter = new ProcessListViewComparer(_sortColumn, _sortAscending);
+
+                processListView.Sort();
             }
         }
         finally
@@ -300,5 +322,52 @@ public partial class MainForm : Form
             return Color.DarkOrange;
 
         return Color.Firebrick;
+    }
+}
+public class ProcessListViewComparer : System.Collections.IComparer
+{
+    private readonly int _column;
+    private readonly bool _ascending;
+
+    public ProcessListViewComparer(int column, bool ascending)
+    {
+        _column = column;
+        _ascending = ascending;
+    }
+
+    public int Compare(object? x, object? y)
+    {
+        if (x is not ListViewItem itemX ||
+            y is not ListViewItem itemY)
+        {
+            return 0;
+        }
+
+        if (itemX.Tag is not ProcessUsageInfo processX ||
+            itemY.Tag is not ProcessUsageInfo processY)
+        {
+            return 0;
+        }
+
+        int result = _column switch
+        {
+            0 => string.Compare(
+                processX.Name,
+                processY.Name,
+                StringComparison.OrdinalIgnoreCase),
+
+            1 => processX.CpuPercent.CompareTo(
+                processY.CpuPercent),
+
+            2 => processX.MemoryMb.CompareTo(
+                processY.MemoryMb),
+
+            3 => processX.ProcessId.CompareTo(
+                processY.ProcessId),
+
+            _ => 0
+        };
+
+        return _ascending ? result : -result;
     }
 }
