@@ -4,17 +4,17 @@
 winexe
 C#
 .cs
-C:\Users\User\Desktop\TeachersAssistant\TeachersAssistant\obj\Debug\
+C:\Users\Дом\Source\Repos\SD24\ОАиП\Yarceva\TeachersAssistant\TeachersAssistant\obj\Debug\
 TeachersAssistant
 none
 false
 DEBUG;TRACE
-C:\Users\User\Desktop\TeachersAssistant\TeachersAssistant\App.xaml
+C:\Users\Дом\Source\Repos\SD24\ОАиП\Yarceva\TeachersAssistant\TeachersAssistant\App.xaml
 4-1739171255
 
 10-1859978308
 13-1310406943
 AverageGrades_wpf.xaml;ExpiredHW_wpf.xaml;Na_wpf.xaml;StatisticsOnLateness_wpf.xaml;
 
-True
+False
 

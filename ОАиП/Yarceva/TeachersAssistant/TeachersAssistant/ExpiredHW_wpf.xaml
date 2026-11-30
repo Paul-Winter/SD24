@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TeachersAssistant"
                 mc:Ignorable="d"
+        Loaded="Window_Loaded"
         Title="" 
         WindowState="Maximized"
         MinWidth="1024" MinHeight="768"
@@ -174,7 +175,7 @@
 
             <!-- Шапка -->
             <Grid Grid.Row="0" Margin="20,0,20,0">
-                <TextBlock Text="IT TOP College" FontSize="22" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                <TextBlock Text="IT TOP College" FontSize="22" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Name="a1"/>
             </Grid>
 
             <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
@@ -186,32 +187,46 @@
                     </Grid.RowDefinitions>
 
                     <!-- ФИЛЬТРЫ -->
+                    <!-- ФИЛЬТРЫ -->
                     <Border Grid.Row="0" Background="#F8F9FA" CornerRadius="8" Padding="15" Margin="0,0,0,20">
                         <StackPanel>
                             <TextBlock Text="Фильтр по группам:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,10"/>
+
                             <WrapPanel>
-                                <!-- Дала имя CbAllGroups и повесила событие Checked -->
-                                <CheckBox x:Name="CbAllGroups" Content="Все группы" Style="{StaticResource ModernCheckBox}" IsChecked="True" Margin="0,0,30,0" Checked="CbAllGroups_Checked"/>
+                                <!-- Главная галочка остается как есть -->
+                                <CheckBox x:Name="CbAllGroups" Content="Все группы" Style="{StaticResource ModernCheckBox}" IsChecked="False" Margin="0,0,30,0" Checked="CbAllGroups_Checked"/>
 
                                 <Border Width="2" Background="#DDDDDD" Margin="0,0,30,0" CornerRadius="1"/>
 
-                                <!-- Другие галочки используют стиль SpecificGroupCheckBox и вешают событие Checked -->
-                                <CheckBox x:Name="CbGroup6" Content="9/2-РПО-25/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup5" Content="9/2-ГД-25/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup4" Content="9/3-РПО-24/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup3" Content="9/3-ГД-24/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup2" Content="9/4-РПО-23/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup1" Content="9/4-ГД-23/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
+                                <!-- ВОТ СЮДА ВСТАВЛЯЕМ ДИНАМИЧЕСКИЙ СПИСОК -->
+                                <ItemsControl x:Name="GroupsItemsControl">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                            <!-- Чтобы они переносились на новую строку, если не влезают -->
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <!-- ВАЖНО: вешаем событие Checked и Unchecked, чтобы фильтровать таблицу при клике -->
+                                            <CheckBox Content="{Binding GroupName}" 
+                                  IsChecked="{Binding IsChecked}" 
+                                  Style="{StaticResource SpecificGroupCheckBox}" 
+                                  Checked="GroupCheckBox_Changed" 
+                                  Unchecked="GroupCheckBox_Changed"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
 
 
-                    <DataGrid x:Name="StudentsDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}">
+                    <DataGrid x:Name="StudentsDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}" SelectionChanged="StudentsDataGrid_SelectionChanged">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="2*"/>
-                            <DataGridTextColumn Header="Группа" Binding="{Binding GroupName}" Width="1*"/>
-                            <DataGridTextColumn Header="Количество просрочек" Binding="{Binding OverdueCount}" Width="1.5*">
+                            <DataGridTextColumn Header="Группа" Binding="{Binding StudentsGroup}" Width="1*"/>
+                            <DataGridTextColumn Header="Количество просрочек" Binding="{Binding OverdueHWCount}" Width="1.5*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="#dc3545"/>
