@@ -12,6 +12,8 @@ namespace PCResourceManager.Forms
 {
     public partial class DiskForm : Form
     {
+        private int _sortColumn = -1;
+        private SortOrder _sortOrder = SortOrder.Ascending;
         private readonly IDiskScanner _scanner;
         private readonly ProtectionService _protection;
         private readonly ICleanupService _cleanupService;
@@ -193,13 +195,35 @@ namespace PCResourceManager.Forms
                     it.SubItems.Add(f.SizeDisplay());
                     it.SubItems.Add(f.LastModified.ToShortDateString());
                     it.SubItems.Add(CategoryRu(f.Category));
-                    if (f.IsProtected || f.Category == FileCategory.System)
-                        it.ForeColor = Color.Gray;
+                    ApplyRowColor(it, f);
                     _list.Items.Add(it);
                 }
             }
             finally { _list.EndUpdate(); }
             _summary.Text = $"Выбрана папка: {selectedFolder}. Файлов: {_list.Items.Count}. Объём: {items.Sum(f => f.SizeBytes) / 1024 / 1024} МБ";
+        }
+        private void ApplyRowColor(ListViewItem item, FileInfoModel file)
+        {
+            if (file.Category == FileCategory.System || file.IsSystem)
+            {
+                item.ForeColor = Color.DarkGray;
+                item.Font = new Font(_list.Font, FontStyle.Italic);
+            }
+            else if (file.IsProtected || file.Category == FileCategory.DoNotDelete)
+            {
+                item.ForeColor = Color.Gray;
+                item.Font = new Font(_list.Font, FontStyle.Regular);
+            }
+            else if (file.Category == FileCategory.CanDelete)
+            {
+                item.ForeColor = Color.Crimson;
+                item.Font = new Font(_list.Font, FontStyle.Bold);
+            }
+            else
+            {
+                item.ForeColor = Color.Black;
+                item.Font = new Font(_list.Font, FontStyle.Regular);
+            }
         }
         private void List_MouseClick(object sender, MouseEventArgs e)
         {
@@ -215,6 +239,7 @@ namespace PCResourceManager.Forms
                 {
                     file.Category = newCategory;
                     item.SubItems[3].Text = CategoryRu(newCategory);
+                    ApplyRowColor(item, file);
                 }
             }
         }
@@ -243,8 +268,7 @@ namespace PCResourceManager.Forms
                     file.IsProtected = false;
                     file.Category = FileCategory.NeedsReview;
                     item.SubItems[3].Text = "На проверку";
-                    item.ForeColor = Color.Black;
-                    _protection.Unprotect(file.FullPath);
+                    ApplyRowColor(item, file);
                 }
             }
         }
@@ -259,23 +283,33 @@ namespace PCResourceManager.Forms
         private void ShowTopFolders()
         {
             if (_lastResult == null) return;
-            var topFolders = _lastResult.Items.GroupBy(f => Path.GetDirectoryName(f.FullPath)).Where(g => g.Key != null)
+            var topFolders = _lastResult.Items
+                .GroupBy(f => Path.GetDirectoryName(f.FullPath))
+                .Where(g => g.Key != null)
                 .Select(g => new { Path = g.Key!, TotalSize = g.Sum(f => f.SizeBytes), FileCount = g.Count() })
-                .OrderByDescending(x => x.TotalSize).Take(20).ToList();
-            if (topFolders.Count == 0) { MessageBox.Show("Нет данных.", "Топ папок", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Самые тяжелые папки в отсканированной директории:\n");
-            foreach (var folder in topFolders)
+                .OrderByDescending(x => x.TotalSize)
+                .Take(20)
+                .ToList();
+            if (topFolders.Count == 0)
             {
-                double sizeMb = folder.TotalSize / 1024.0 / 1024.0;
-                string sizeStr = sizeMb > 1024 ? $"{sizeMb / 1024.0:0.00} ГБ" : $"{sizeMb:0.00} МБ";
-                sb.AppendLine($"{sizeStr,-10} | Файлов: {folder.FileCount,-5} | {folder.Path}");
+                MessageBox.Show("Нет данных для анализа.", "Топ папок", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
             }
-            MessageBox.Show(sb.ToString(), "Топ-20 папок", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            using var topForm = new TopFoldersForm(topFolders);
+            topForm.ShowDialog(this);
         }
         private void List_ColumnClick(object sender, ColumnClickEventArgs e)
         {
-            _list.ListViewItemSorter = new ListViewItemComparer(e.Column);
+            if (e.Column == _sortColumn)
+            {
+                _sortOrder = _sortOrder == SortOrder.Ascending ? SortOrder.Descending : SortOrder.Ascending;
+            }
+            else
+            {
+                _sortColumn = e.Column;
+                _sortOrder = SortOrder.Ascending;
+            }
+            _list.ListViewItemSorter = new ListViewItemComparer(_sortColumn, _sortOrder);
             _list.Sort();
         }
         private static string CategoryRu(FileCategory c) => c switch
@@ -289,17 +323,82 @@ namespace PCResourceManager.Forms
     public class ListViewItemComparer : System.Collections.IComparer
     {
         private readonly int _col;
-        public ListViewItemComparer(int column) => _col = column;
+        private readonly SortOrder _order;
+        public ListViewItemComparer(int column, SortOrder order)
+        {
+            _col = column;
+            _order = order;
+        }
         public int Compare(object? x, object? y)
         {
             if (x == null || y == null) return 0;
             var itemX = (ListViewItem)x;
             var itemY = (ListViewItem)y;
+            int result = 0;
             if (_col == 1 && itemX.Tag is FileInfoModel fX && itemY.Tag is FileInfoModel fY)
-                return fX.SizeBytes.CompareTo(fY.SizeBytes);
-            if (_col == 2 && itemX.Tag is FileInfoModel dX && itemY.Tag is FileInfoModel dY)
-                return dX.LastModified.CompareTo(dY.LastModified);
-            return string.Compare(itemX.SubItems[_col].Text, itemY.SubItems[_col].Text, StringComparison.Ordinal);
+            {
+                result = fX.SizeBytes.CompareTo(fY.SizeBytes);
+            }
+            else if (_col == 2 && itemX.Tag is FileInfoModel dX && itemY.Tag is FileInfoModel dY)
+            {
+                result = dX.LastModified.CompareTo(dY.LastModified);
+            }
+            else
+            {
+                result = string.Compare(itemX.SubItems[_col].Text, itemY.SubItems[_col].Text, StringComparison.Ordinal);
+            }
+            return _order == SortOrder.Descending ? -result : result;
+        }
+    }
+    public class TopFoldersForm : Form
+    {
+        public TopFoldersForm(System.Collections.IEnumerable folders)
+        {
+            Text = "Топ-20 самых тяжелых папок";
+            Width = 800;
+            Height = 500;
+            StartPosition = FormStartPosition.CenterParent;
+            var list = new ListView
+            {
+                Dock = DockStyle.Fill,
+                View = View.Details,
+                FullRowSelect = true,
+                GridLines = true
+            };
+            list.Columns.Add("№", 40);
+            list.Columns.Add("Размер", 100);
+            list.Columns.Add("Файлов", 80);
+            list.Columns.Add("Путь к папке", 550);
+            int index = 1;
+            foreach (dynamic f in folders)
+            {
+                string sizeMbStr = f.TotalSize / 1024.0 / 1024.0 > 1024
+                    ? $"{f.TotalSize / 1024.0 / 1024.0 / 1024.0:0.00} ГБ"
+                    : $"{f.TotalSize / 1024.0 / 1024.0:0.00} МБ";
+                var item = new ListViewItem(index.ToString());
+                item.SubItems.Add(sizeMbStr);
+                item.SubItems.Add(f.FileCount.ToString());
+                item.SubItems.Add(f.Path);
+                if (index <= 3)
+                {
+                    item.BackColor = Color.MistyRose;
+                    item.ForeColor = Color.DarkRed;
+                    item.Font = new Font(list.Font, FontStyle.Bold);
+                }
+                else if (index <= 10)
+                {
+                    item.BackColor = Color.LightYellow;
+                    item.ForeColor = Color.DarkGoldenrod;
+                }
+                else
+                {
+                    item.BackColor = Color.Honeydew;
+                    item.ForeColor = Color.DarkGreen;
+                }
+                list.Items.Add(item);
+                index++;
+            }
+            Controls.Add(list);
         }
     }
 }
