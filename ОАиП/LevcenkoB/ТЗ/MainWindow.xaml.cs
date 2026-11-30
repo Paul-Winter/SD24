@@ -14,6 +14,39 @@ namespace TeacherScheduleApp
         public MainWindow()
         {
             InitializeComponent();
+            LoadGroupsForFilter();
+        }
+
+        private void LoadGroupsForFilter()
+        {
+            try
+            {
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    string sql = "SELECT id, name FROM groups ORDER BY name;";
+                    NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
+                    DataTable dt = new DataTable();
+                    adapter.Fill(dt);
+
+                    DataRow allRow = dt.NewRow();
+                    allRow["id"] = 0;
+                    allRow["name"] = "Все группы";
+                    dt.Rows.InsertAt(allRow, 0);
+
+                    cmbGroupFilter.ItemsSource = dt.DefaultView;
+                    cmbGroupFilter.DisplayMemberPath = "name";
+                    cmbGroupFilter.SelectedValuePath = "id";
+                    cmbGroupFilter.SelectedIndex = 0;
+                }
+            }
+            catch (Exception ex) { MessageBox.Show("Ошибка загрузки групп: " + ex.Message); }
+        }
+
+        private void cmbGroupFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (cmbGroupFilter.SelectedValue == null) return;
+            LoadData();
         }
 
         private void btnLoadData_Click(object sender, RoutedEventArgs e)
@@ -35,7 +68,7 @@ namespace TeacherScheduleApp
             {
                 pnlList.Visibility = Visibility.Collapsed;
                 pnlGrid.Visibility = Visibility.Visible;
-                DrawWeekGrid(); // Перерисовываем сетку при переключении
+                DrawWeekGrid();
             }
         }
 
@@ -46,7 +79,12 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                 {
                     conn.Open();
-                    string sql = @"
+
+                    int groupId = Convert.ToInt32(cmbGroupFilter.SelectedValue);
+                    string whereClause = "";
+                    if (groupId > 0) whereClause = " WHERE s.group_id = " + groupId;
+
+                    string sql = $@"
                         SELECT 
                             s.id AS ""ID"", 
                             t.full_name AS ""Преподаватель"", 
@@ -63,6 +101,7 @@ namespace TeacherScheduleApp
                         JOIN teachers t ON s.teacher_id = t.id
                         JOIN subjects sub ON s.subject_id = sub.id
                         JOIN groups g ON s.group_id = g.id
+                        {whereClause}
                         ORDER BY s.lesson_date, s.start_time;";
 
                     NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
@@ -80,19 +119,46 @@ namespace TeacherScheduleApp
         {
             if (ScheduleDataGrid.ItemsSource == null) return;
 
-            // Очищаем старые данные, оставляя только заголовки (первые 7 элементов)
-            while (WeekGrid.Children.Count > 7)
-                WeekGrid.Children.RemoveAt(7);
-
-            // Настраиваем строки для пар (например, 5 пар в день)
+            WeekGrid.Children.Clear();
             WeekGrid.RowDefinitions.Clear();
-            WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); // Заголовки
+            WeekGrid.ColumnDefinitions.Clear();
 
-            string[] times = { "08:30 - 10:00", "10:10 - 11:40", "12:10 - 13:40", "14:00 - 15:30", "15:40 - 17:10" };
-            for (int i = 0; i < times.Length; i++)
-                WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) });
+            WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+            for (int i = 0; i < 6; i++) WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // Рисуем колонку времени
+            WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(60) });
+            string[] times = { "09:00 - 10:30", "10:40 - 12:10", "12:40 - 14:10", "14:20 - 15:50", "16:00 - 17:30" };
+            for (int i = 0; i < times.Length; i++) WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) });
+
+            Border timeHeader = new Border { Background = (Brush)new BrushConverter().ConvertFrom("#F3F4F6"), BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
+            TextBlock timeText = new TextBlock { Text = "Время", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Bold, Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280") };
+            timeHeader.Child = timeText;
+            Grid.SetRow(timeHeader, 0); Grid.SetColumn(timeHeader, 0);
+            WeekGrid.Children.Add(timeHeader);
+
+            DateTime today = DateTime.Today;
+            int diff = (7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7;
+            DateTime monday = today.AddDays(-1 * diff);
+            string[] dayNames = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
+
+            for (int i = 0; i < 6; i++)
+            {
+                DateTime currentDate = monday.AddDays(i);
+                Border dayHeader = new Border { Background = (Brush)new BrushConverter().ConvertFrom("#F3F4F6"), BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
+                StackPanel sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+
+                sp.Children.Add(new TextBlock { Text = dayNames[i], FontWeight = FontWeights.Bold, Foreground = (Brush)new BrushConverter().ConvertFrom("#374151"), HorizontalAlignment = HorizontalAlignment.Center });
+
+                if (currentDate.Date == today.Date)
+                    sp.Children.Add(new TextBlock { Text = currentDate.ToString("dd.MM.yyyy"), Foreground = (Brush)new BrushConverter().ConvertFrom("#EF4444"), FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
+                else
+                    sp.Children.Add(new TextBlock { Text = currentDate.ToString("dd.MM.yyyy"), Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280"), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
+
+                dayHeader.Child = sp;
+                Grid.SetRow(dayHeader, 0); Grid.SetColumn(dayHeader, i + 1);
+                WeekGrid.Children.Add(dayHeader);
+            }
+
             for (int i = 0; i < times.Length; i++)
             {
                 Border b = new Border { BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1), Background = (Brush)new BrushConverter().ConvertFrom("#F9FAFB") };
@@ -102,7 +168,6 @@ namespace TeacherScheduleApp
                 WeekGrid.Children.Add(b);
             }
 
-            // Сетка пустых ячеек
             for (int r = 1; r <= times.Length; r++)
             {
                 for (int c = 1; c <= 6; c++)
@@ -113,30 +178,29 @@ namespace TeacherScheduleApp
                 }
             }
 
-            // Расставляем пары
             DataView view = (DataView)ScheduleDataGrid.ItemsSource;
-            Random rnd = new Random(); // Для цветов (можно заменить на статичный словарь)
-
             foreach (DataRowView row in view)
             {
-                int dayOfWeek = Convert.ToInt32(row["DayOfWeek"]); // 1=Пн, 2=Вт...
-                if (dayOfWeek > 6) continue; // Вс пропускаем
+                int dayOfWeek = Convert.ToInt32(row["DayOfWeek"]);
+                if (dayOfWeek > 6) continue;
 
                 TimeSpan startTime = ((TimeSpan)row["StartTime"]);
                 int rowIdx = -1;
-                if (startTime.Hours < 10) rowIdx = 1;
-                else if (startTime.Hours < 12) rowIdx = 2;
-                else if (startTime.Hours < 14) rowIdx = 3;
-                else if (startTime.Hours < 16) rowIdx = 4;
-                else rowIdx = 5;
+
+                if (startTime.Hours == 9) rowIdx = 1;
+                else if (startTime.Hours == 10) rowIdx = 2;
+                else if (startTime.Hours == 12 || startTime.Hours == 13) rowIdx = 3;
+                else if (startTime.Hours == 14 || startTime.Hours == 15) rowIdx = 4;
+                else if (startTime.Hours >= 16) rowIdx = 5;
+                else rowIdx = 1;
 
                 Border card = new Border
                 {
                     CornerRadius = new CornerRadius(6),
                     Margin = new Thickness(2),
                     Padding = new Thickness(5),
-                    Background = new SolidColorBrush(Color.FromRgb(224, 231, 255)), // Светло-синий фон
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(79, 70, 229)), // Темно-синяя рамка
+                    Background = new SolidColorBrush(Color.FromRgb(224, 231, 255)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(79, 70, 229)),
                     BorderThickness = new Thickness(2, 0, 0, 0)
                 };
 
@@ -148,9 +212,49 @@ namespace TeacherScheduleApp
                 card.Child = sp;
 
                 Grid.SetRow(card, rowIdx);
-                Grid.SetColumn(card, dayOfWeek); 
+                Grid.SetColumn(card, dayOfWeek);
                 WeekGrid.Children.Add(card);
             }
+        }
+
+        // --- ВОЗВРАЩЕННЫЕ МЕТОДЫ ДЛЯ КНОПОК В СТРОКАХ ---
+        private void btnRowDone_Click(object sender, RoutedEventArgs e)
+        {
+            Button btn = sender as Button;
+            if (btn != null && btn.Tag != null)
+            {
+                int scheduleId = Convert.ToInt32(btn.Tag);
+                ChangeStatus(scheduleId, "проведено");
+            }
+        }
+
+        private void btnRowCancel_Click(object sender, RoutedEventArgs e)
+        {
+            Button btn = sender as Button;
+            if (btn != null && btn.Tag != null)
+            {
+                int scheduleId = Convert.ToInt32(btn.Tag);
+                ChangeStatus(scheduleId, "отменено");
+            }
+        }
+
+        private void ChangeStatus(int id, string newStatus)
+        {
+            try
+            {
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    using (NpgsqlCommand cmd = new NpgsqlCommand("UPDATE schedule SET status = @status WHERE id = @id", conn))
+                    {
+                        cmd.Parameters.AddWithValue("status", newStatus);
+                        cmd.Parameters.AddWithValue("id", id);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                LoadData();
+            }
+            catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
         }
 
         private void LoadAssessments()
@@ -181,7 +285,6 @@ namespace TeacherScheduleApp
             catch (Exception ex) { MessageBox.Show("Ошибка при загрузке зачётов: " + ex.Message); }
         }
 
-        // --- МЕТОДЫ КНОПОК (ОСТАВЛЯЕМ БЕЗ ИЗМЕНЕНИЙ) ---
         private void btnLoadWorkload_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -205,7 +308,7 @@ namespace TeacherScheduleApp
         private void btnSubjects_Click(object sender, RoutedEventArgs e) { try { new SubjectsWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
         private void btnHolidays_Click(object sender, RoutedEventArgs e) { try { new HolidaysWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
         private void btnGroupLoad_Click(object sender, RoutedEventArgs e) { try { new GroupSubjectLoadWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnAddLesson_Click(object sender, RoutedEventArgs e) { try { new LessonEditWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
+        private void btnAddLesson_Click(object sender, RoutedEventArgs e) { try { new LessonEditWindow().ShowDialog(); LoadData(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
         private void btnAddTeacher_Click(object sender, RoutedEventArgs e) { try { new TeacherEditWindow(0).ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
 
         private void btnMarkAll_Click(object sender, RoutedEventArgs e) => ChangeAllStatus("проведено");

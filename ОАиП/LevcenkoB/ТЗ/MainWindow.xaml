@@ -131,7 +131,6 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ЛЕВОЕ МЕНЮ -->
         <Border Grid.Column="0" Background="White" BorderThickness="0,0,1,0" BorderBrush="#E5E7EB">
             <Grid>
                 <Grid.RowDefinitions>
@@ -171,7 +170,6 @@
             </Grid>
         </Border>
 
-        <!-- ПРАВАЯ ЧАСТЬ -->
         <Grid Grid.Column="1" Margin="20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -182,7 +180,6 @@
 
             <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
 
-                <!-- ВКЛАДКА 1: РАСПИСАНИЕ -->
                 <TabItem Header="Расписание">
                     <Grid Margin="0,15,0,0">
                         <Grid.RowDefinitions>
@@ -190,13 +187,15 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Переключатель вида -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10" VerticalAlignment="Center">
                             <RadioButton x:Name="rbList" Content="Списком" IsChecked="True" Margin="0,0,15,0" FontSize="14" Checked="View_Changed"/>
-                            <RadioButton x:Name="rbGrid" Content="Сеткой (Неделя)" FontSize="14" Checked="View_Changed"/>
+                            <RadioButton x:Name="rbGrid" Content="Сеткой (Неделя)" FontSize="14" Checked="View_Changed" Margin="0,0,25,0"/>
+
+                            <TextBlock Text="Группа:" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbGroupFilter" Width="180" FontSize="14" Padding="5" SelectionChanged="cmbGroupFilter_SelectionChanged">
+                            </ComboBox>
                         </StackPanel>
 
-                        <!-- Таблица списком -->
                         <Border x:Name="pnlList" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
                             <DataGrid x:Name="ScheduleDataGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" FontSize="14"
                                       Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F3F4F6"
@@ -217,63 +216,85 @@
                                     <DataGridTextColumn Header="Группа" Binding="{Binding Группа}" Width="90"/>
                                     <DataGridTextColumn Header="Дата" Binding="{Binding Дата, StringFormat='\{0:dd.MM.yyyy\}'}" Width="100"/>
                                     <DataGridTextColumn Header="Время" Binding="{Binding Время}" Width="120"/>
+
+                                    <!-- ВОЗВРАЩЕННАЯ КОЛОНКА ДЕЙСТВИЙ -->
+                                    <DataGridTemplateColumn Header="Действия" Width="90">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Button Content="✔" FontSize="14" FontWeight="Bold" 
+                                                            Width="28" Height="24" Margin="0,0,5,0" Cursor="Hand"
+                                                            Tag="{Binding ID}" Click="btnRowDone_Click">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button">
+                                                                <Setter Property="Background" Value="White"/>
+                                                                <Setter Property="Foreground" Value="#9CA3AF"/>
+                                                                <Setter Property="BorderBrush" Value="#D1D5DB"/>
+                                                                <Setter Property="BorderThickness" Value="1"/>
+                                                                <Setter Property="Template">
+                                                                    <Setter.Value>
+                                                                        <ControlTemplate TargetType="Button">
+                                                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
+                                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                            </Border>
+                                                                        </ControlTemplate>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Статус}" Value="проведено">
+                                                                        <Setter Property="Background" Value="#10B981"/>
+                                                                        <Setter Property="Foreground" Value="White"/>
+                                                                        <Setter Property="BorderBrush" Value="#10B981"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                    <Button Content="✖" FontSize="12" FontWeight="Bold" 
+                                                            Width="28" Height="24" Cursor="Hand"
+                                                            Tag="{Binding ID}" Click="btnRowCancel_Click">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button">
+                                                                <Setter Property="Background" Value="White"/>
+                                                                <Setter Property="Foreground" Value="#9CA3AF"/>
+                                                                <Setter Property="BorderBrush" Value="#D1D5DB"/>
+                                                                <Setter Property="BorderThickness" Value="1"/>
+                                                                <Setter Property="Template">
+                                                                    <Setter.Value>
+                                                                        <ControlTemplate TargetType="Button">
+                                                                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4">
+                                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                            </Border>
+                                                                        </ControlTemplate>
+                                                                    </Setter.Value>
+                                                                </Setter>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Статус}" Value="отменено">
+                                                                        <Setter Property="Background" Value="#EF4444"/>
+                                                                        <Setter Property="Foreground" Value="White"/>
+                                                                        <Setter Property="BorderBrush" Value="#EF4444"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Border>
 
-                        <!-- Сетка на неделю -->
                         <Border x:Name="pnlGrid" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1" Visibility="Collapsed">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <!-- Сюда C# будет динамически вставлять элементы -->
                                 <Grid x:Name="WeekGrid" Margin="10">
-                                    <!-- Заголовки дней недели -->
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="80"/>
-                                        <!-- Время -->
-                                        <ColumnDefinition Width="*"/>
-                                        <!-- Пн -->
-                                        <ColumnDefinition Width="*"/>
-                                        <!-- Вт -->
-                                        <ColumnDefinition Width="*"/>
-                                        <!-- Ср -->
-                                        <ColumnDefinition Width="*"/>
-                                        <!-- Чт -->
-                                        <ColumnDefinition Width="*"/>
-                                        <!-- Пт -->
-                                        <ColumnDefinition Width="*"/>
-                                        <!-- Сб -->
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border Grid.Column="0" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Время" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-                                    <Border Grid.Column="1" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Пн" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-                                    <Border Grid.Column="2" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Вт" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-                                    <Border Grid.Column="3" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Ср" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-                                    <Border Grid.Column="4" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Чт" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-                                    <Border Grid.Column="5" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Пт" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-                                    <Border Grid.Column="6" Background="#F3F4F6" Padding="5" BorderBrush="#E5E7EB" BorderThickness="0,0,1,1">
-                                        <TextBlock Text="Сб" HorizontalAlignment="Center" FontWeight="Bold" Foreground="#6B7280"/>
-                                    </Border>
-
-                                    <!-- Сюда C# добавит строки для пар -->
                                 </Grid>
                             </ScrollViewer>
                         </Border>
                     </Grid>
                 </TabItem>
 
-                <!-- ВКЛАДКА 2: НАГРУЗКА -->
                 <TabItem Header="Нагрузка">
                     <Border Margin="0,15,0,0" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
                         <DataGrid x:Name="WorkloadDataGrid" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" 
@@ -282,7 +303,6 @@
                     </Border>
                 </TabItem>
 
-                <!-- ВКЛАДКА 3: ЗАЧЁТЫ -->
                 <TabItem Header="Зачёты и Экзамены">
                     <Border Margin="0,15,0,0" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
                         <DataGrid x:Name="AssessmentsDataGrid" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" 
