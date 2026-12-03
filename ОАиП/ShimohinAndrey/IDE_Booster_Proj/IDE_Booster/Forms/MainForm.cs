@@ -334,7 +334,7 @@ public partial class MainForm : Form
         EventArgs e)
     {
         using BackgroundProcessesForm form =
-            new(_processManager);
+    new(_processManager, _selectedBackgroundProcessIds);
 
         if (form.ShowDialog(this) == DialogResult.OK)
         {

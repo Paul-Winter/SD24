@@ -11,14 +11,15 @@ namespace IDE_Booster
     public partial class BackgroundProcessesForm : Form
     {
         private readonly ProcessManager _processManager;
-
+        private readonly List<int> _previouslySelectedIds;
         public List<int> SelectedProcessIds { get; private set; } = new();
 
-        public BackgroundProcessesForm(ProcessManager processManager)
+        public BackgroundProcessesForm(ProcessManager processManager, List<int> previouslySelectedIds)
         {
             InitializeComponent();
 
             _processManager = processManager;
+            _previouslySelectedIds = previouslySelectedIds;
 
             LoadProcesses();
         }
@@ -33,6 +34,7 @@ namespace IDE_Booster
             foreach (BackgroundProcessInfo process in processes)
             {
                 ListViewItem item = new(process.Name);
+                item.Checked = _previouslySelectedIds.Contains(process.ProcessId);
 
                 item.SubItems.Add(process.ProcessId.ToString());
                 item.SubItems.Add($"{process.MemoryMb:F0} МБ");
