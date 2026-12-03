@@ -278,12 +278,15 @@ public partial class MainForm : Form
                     GetUsageForeground(process.MemoryPercent);
 
                 processListView.Items.Add(item);
-                
-                processListView.ListViewItemSorter = new ProcessListViewComparer(_sortColumn, _sortAscending);
 
-                processListView.Sort();
             }
+
+            processListView.ListViewItemSorter =
+                new ProcessListViewComparer(_sortColumn, _sortAscending);
+
+            processListView.Sort();
         }
+
         finally
         {
             processListView.EndUpdate();
