@@ -326,7 +326,31 @@ public partial class MainForm : Form
 
         return Color.Firebrick;
     }
+
+    private List<int> _selectedBackgroundProcessIds = new();
+
+    private void backgroundProcessesButton_Click(
+        object? sender,
+        EventArgs e)
+    {
+        using BackgroundProcessesForm form =
+            new(_processManager);
+
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            _selectedBackgroundProcessIds =
+                form.SelectedProcessIds;
+
+            MessageBox.Show(
+                $"Выбрано процессов: {_selectedBackgroundProcessIds.Count}",
+                "IDE Booster",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information
+            );
+        }
+    }
 }
+
 public class ProcessListViewComparer : System.Collections.IComparer
 {
     private readonly int _column;

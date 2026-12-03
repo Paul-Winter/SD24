@@ -25,6 +25,7 @@ namespace IDE_Booster
         private ProgressBar ramProgressBar = null!;
         private Label processMonitorLabel = null!;
         private ListView processListView = null!;
+        private Button backgroundProcessesButton = null!;
         /// <summary>
         ///  Clean up any resources being used.
         /// </summary>
@@ -62,6 +63,8 @@ namespace IDE_Booster
             ideComboBox = new ComboBox();
             processMonitorLabel = new Label();
             processListView = new ListView();
+            backgroundProcessesButton = new Button();
+
             SuspendLayout();
             // 
             // selectButton
@@ -209,6 +212,14 @@ namespace IDE_Booster
             processListView.Columns.Add("RAM", 120);
             processListView.Columns.Add("PID", 100);
 
+
+            backgroundProcessesButton.Location = new Point(400, 205);
+            backgroundProcessesButton.Size = new Size(180, 35);
+            backgroundProcessesButton.Text = "Фоновые приложения";
+            backgroundProcessesButton.UseVisualStyleBackColor = true;
+            backgroundProcessesButton.Click += backgroundProcessesButton_Click;
+
+            Controls.Add(backgroundProcessesButton);
             Controls.Add(processMonitorLabel);
             Controls.Add(processListView);
             // 
