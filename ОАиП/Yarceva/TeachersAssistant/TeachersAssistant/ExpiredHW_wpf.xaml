@@ -187,7 +187,6 @@
                     </Grid.RowDefinitions>
 
                     <!-- ФИЛЬТРЫ -->
-                    <!-- ФИЛЬТРЫ -->
                     <Border Grid.Row="0" Background="#F8F9FA" CornerRadius="8" Padding="15" Margin="0,0,0,20">
                         <StackPanel>
                             <TextBlock Text="Фильтр по группам:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,10"/>

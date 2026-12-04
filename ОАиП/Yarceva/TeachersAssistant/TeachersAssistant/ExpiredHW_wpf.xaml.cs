@@ -46,7 +46,6 @@ namespace TeachersAssistant
             using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
             {
                 conn.Open();
-
                 string query = "SELECT * FROM students";
 
                 if (CbAllGroups.IsChecked == false && selectedGroups.Count > 0)
@@ -71,7 +70,6 @@ namespace TeachersAssistant
                     }
                 }
             }
-
             StudentsDataGrid.ItemsSource = studentsList;
         }
 

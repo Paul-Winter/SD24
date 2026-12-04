@@ -13,5 +13,7 @@ namespace TeachersAssistant
         public int OverdueHWCount { get; set; }
         public int NonAttestationCount { get; set; }
         public int LatenessCount { get; set; }
+        public double AverageHWMarks { get; set; }
+        public double AverageCWMarks { get; set; }
     }
 }

@@ -5,13 +5,15 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TeachersAssistant"
         mc:Ignorable="d"
-                WindowState="Maximized"
+        WindowState="Maximized"
         MinWidth="1024" MinHeight="768"
         Background="#20c997"
-        FontFamily="Segoe UI, Arial, sans-serif" WindowStartupLocation="CenterScreen">
+        FontFamily="Segoe UI, Arial, sans-serif" 
+        WindowStartupLocation="CenterScreen"
+        Loaded="Window_Loaded">
 
     <Window.Resources>
-        <!-- Стиль для кнопок бокового меню -->
+        <!-- Меню -->
         <Style x:Key="MenuButton" TargetType="RadioButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#555555"/>
@@ -49,7 +51,7 @@
             </Setter>
         </Style>
 
-        <!-- Стиль для карточек -->
+        <!-- Карточка -->
         <Style x:Key="CardStyle" TargetType="Border">
             <Setter Property="Background" Value="White"/>
             <Setter Property="CornerRadius" Value="12"/>
@@ -60,7 +62,7 @@
             </Setter>
         </Style>
 
-        <!-- трушный стиль для CheckBox -->
+        <!-- Стиль чекбокса -->
         <Style x:Key="ModernCheckBox" TargetType="CheckBox">
             <Setter Property="Foreground" Value="#333333"/>
             <Setter Property="FontSize" Value="14"/>
@@ -91,18 +93,16 @@
             </Setter>
         </Style>
 
-        <!-- Стиль для групп (наследуется от ModernCheckBox, добавляет блокировку) -->
+        <!-- ВАЖНО: Стиль для динамических групп. Тут есть x:Key, из-за которого была ошибка! -->
         <Style x:Key="SpecificGroupCheckBox" TargetType="CheckBox" BasedOn="{StaticResource ModernCheckBox}">
             <Style.Triggers>
-                <!-- Если "Все группы" выбрано, то эти галочки становятся неактивными и бледными -->
                 <DataTrigger Binding="{Binding ElementName=CbAllGroups, Path=IsChecked}" Value="True">
                     <Setter Property="IsEnabled" Value="False"/>
-                    <Setter Property="Opacity" Value="0.4"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Стиль для таблицы -->
+        <!-- Таблица -->
         <Style x:Key="ModernDataGrid" TargetType="DataGrid">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -119,7 +119,6 @@
             <Setter Property="CanUserAddRows" Value="False"/>
         </Style>
 
-        <!-- Стиль для заголовков таблицы -->
         <Style TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#888888"/>
@@ -131,14 +130,12 @@
         </Style>
     </Window.Resources>
 
-    <!-- Основной контейнер -->
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="260"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ЛЕВАЯ ПАНЕЛЬ -->
         <Border Grid.Column="0" Background="White" CornerRadius="0,20,20,0">
             <Border.Effect>
                 <DropShadowEffect Color="Black" Opacity="0.1" BlurRadius="10" ShadowDepth="2"/>
@@ -163,20 +160,16 @@
             </Grid>
         </Border>
 
-        <!-- ПРАВАЯ ЧАСТЬ -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="70"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Шапка -->
             <Grid Grid.Row="0" Margin="20,0,20,0">
                 <TextBlock Text="IT TOP College" FontSize="22" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
-
             </Grid>
 
-            <!-- ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ -->
             <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="20,10,20,20">
                 <Grid Margin="20">
                     <Grid.RowDefinitions>
@@ -189,28 +182,38 @@
                         <StackPanel>
                             <TextBlock Text="Фильтр по группам:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,10"/>
                             <WrapPanel>
-                                <!-- Дала имя CbAllGroups и повесила событие Checked -->
-                                <CheckBox x:Name="CbAllGroups" Content="Все группы" Style="{StaticResource ModernCheckBox}" IsChecked="True" Margin="0,0,30,0" Checked="CbAllGroups_Checked"/>
-
+                                <!-- Добавил Unchecked -->
+                                <CheckBox x:Name="CbAllGroups" Content="Все группы" Style="{StaticResource ModernCheckBox}" IsChecked="False" Margin="0,0,30,0" Checked="CbAllGroups_Checked" Unchecked="CbAllGroups_Unchecked"/>
                                 <Border Width="2" Background="#DDDDDD" Margin="0,0,30,0" CornerRadius="1"/>
 
-                                <!-- Другие галочки используют стиль SpecificGroupCheckBox и вешают событие Checked -->
-                                <CheckBox x:Name="CbGroup6" Content="9/2-РПО-25/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup5" Content="9/2-ГД-25/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup4" Content="9/3-РПО-24/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup3" Content="9/3-ГД-24/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup2" Content="9/4-РПО-23/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
-                                <CheckBox x:Name="CbGroup1" Content="9/4-ГД-23/1" Style="{StaticResource SpecificGroupCheckBox}" Checked="CbSpecificGroup_Checked"/>
+                                <!-- Динамический список -->
+                                <ItemsControl x:Name="GroupsItemsControl">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding GroupName}" 
+                                                      IsChecked="{Binding IsChecked, Mode=TwoWay}" 
+                                                      Style="{StaticResource SpecificGroupCheckBox}" 
+                                                      Checked="GroupCheckBox_Changed" 
+                                                      Unchecked="GroupCheckBox_Changed"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
 
-
+                    <!-- ТАБЛИЦА -->
                     <DataGrid x:Name="StudentsDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="2*"/>
-                            <DataGridTextColumn Header="Группа" Binding="{Binding GroupName}" Width="1*"/>
-                            <DataGridTextColumn Header="Работа на паре" Binding="{Binding OverdueCount}" Width="1.5*">
+                            <DataGridTextColumn Header="Группа" Binding="{Binding StudentsGroup}" Width="1*"/>
+                            <DataGridTextColumn Header="Работа на паре" Binding="{Binding AverageCWMarks}" Width="1.5*"/>
+                            <DataGridTextColumn Header="Домашняя работа" Binding="{Binding AverageHWMarks}" Width="1.5*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="#dc3545"/>
