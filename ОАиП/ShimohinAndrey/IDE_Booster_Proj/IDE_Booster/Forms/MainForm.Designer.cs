@@ -23,6 +23,9 @@ namespace IDE_Booster
         private ComboBox ideComboBox = null!;
         private ProgressBar cpuProgressBar = null!;
         private ProgressBar ramProgressBar = null!;
+        private Label processMonitorLabel = null!;
+        private ListView processListView = null!;
+        private Button backgroundProcessesButton = null!;
         /// <summary>
         ///  Clean up any resources being used.
         /// </summary>
@@ -58,6 +61,10 @@ namespace IDE_Booster
             ramProgressBar = new ProgressBar();
             findIdeButton = new Button();
             ideComboBox = new ComboBox();
+            processMonitorLabel = new Label();
+            processListView = new ListView();
+            backgroundProcessesButton = new Button();
+
             SuspendLayout();
             // 
             // selectButton
@@ -186,12 +193,41 @@ namespace IDE_Booster
             ideComboBox.Size = new Size(350, 25);
             ideComboBox.TabIndex = 1;
             ideComboBox.SelectedIndexChanged += ideComboBox_SelectedIndexChanged;
+
+            processMonitorLabel.AutoSize = true;
+            processMonitorLabel.Location = new Point(620, 20);
+            processMonitorLabel.Text = "Монитор процессов";
+
+            processListView.Location = new Point(620, 50);
+            processListView.Size = new Size(570, 470);
+
+            processListView.View = View.Details;
+            processListView.FullRowSelect = true;
+            processListView.GridLines = true;
+            processListView.MultiSelect = false;
+            processListView.HideSelection = false;
+
+            processListView.Columns.Add("Процесс", 220);
+            processListView.Columns.Add("CPU", 90);
+            processListView.Columns.Add("RAM", 120);
+            processListView.Columns.Add("PID", 100);
+
+
+            backgroundProcessesButton.Location = new Point(400, 205);
+            backgroundProcessesButton.Size = new Size(180, 35);
+            backgroundProcessesButton.Text = "Фоновые приложения";
+            backgroundProcessesButton.UseVisualStyleBackColor = true;
+            backgroundProcessesButton.Click += backgroundProcessesButton_Click;
+
+            Controls.Add(backgroundProcessesButton);
+            Controls.Add(processMonitorLabel);
+            Controls.Add(processListView);
             // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(710, 508);
+            ClientSize = new Size(1220, 560);
             Controls.Add(findIdeButton);
             Controls.Add(ideComboBox);
             Controls.Add(selectButton);

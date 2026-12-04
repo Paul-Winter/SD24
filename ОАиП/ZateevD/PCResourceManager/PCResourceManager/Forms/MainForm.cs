@@ -49,6 +49,7 @@ namespace PCResourceManager.Forms
         {
             try
             {
+                _diskList.BeginUpdate();
                 _diskList.Items.Clear();
                 foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady))
                 {
@@ -59,11 +60,30 @@ namespace PCResourceManager.Forms
                     item.SubItems.Add(totalGb.ToString("0.0"));
                     item.SubItems.Add(freeGb.ToString("0.0"));
                     item.SubItems.Add(usedPct.ToString("0.0") + " %");
-                    if (usedPct > 90) item.ForeColor = Color.Red;
+                    if (usedPct >= 90)
+                    {
+                        item.ForeColor = Color.Red;
+                        item.Font = new Font(_diskList.Font, FontStyle.Bold);
+                    }
+                    else if (usedPct >= 70)
+                    {
+                        item.ForeColor = Color.DarkOrange;
+                    }
+                    else
+                    {
+                        item.ForeColor = Color.DarkGreen;
+                    }
                     _diskList.Items.Add(item);
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка при загрузке дисков: {ex.Message}");
+            }
+            finally
+            {
+                _diskList.EndUpdate();
+            }
         }
         private void OpenDiskForm()
         {

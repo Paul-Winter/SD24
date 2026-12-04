@@ -1,3 +1,4 @@
+using IDE_Booster.Monitoring;
 using System.Xml;
 
 namespace IDE_Booster;
@@ -6,7 +7,9 @@ public partial class MainForm : Form
 {
     private readonly IdeManager _ideManager = new();
     private readonly SystemMonitor _systemMonitor = new();
-
+    private readonly ProcessMonitor _processMonitor = new();
+    private int _sortColumn = 2;
+    private bool _sortAscending = false;
     private readonly System.Windows.Forms.Timer _monitorTimer = new()
     {
         Interval = 1000
@@ -17,7 +20,7 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
-
+        processListView.ColumnClick += ProcessListView_ColumnClick;
         _optimizationManager = new OptimizationManager(_processManager);
 
         _monitorTimer.Tick += (sender, e) =>
@@ -142,6 +145,8 @@ public partial class MainForm : Form
 
         cpuLabel.ForeColor = GetLoadColor(cpu);
         ramLabel.ForeColor = GetLoadColor(ram);
+
+        UpdateProcessList();
     }
 
     private void findIdeButton_Click(object? sender, EventArgs e)
@@ -209,6 +214,107 @@ public partial class MainForm : Form
         nameLabel.Text = _ideManager.GetIdeStatus();
         pathLabel.Text = $"Путь: {_ideManager.SelectedIdePath}";
     }
+    private void ProcessListView_ColumnClick(
+    object? sender,
+    ColumnClickEventArgs e)
+    {
+        if (_sortColumn == e.Column)
+        {
+            _sortAscending = !_sortAscending;
+        }
+        else
+        {
+            _sortColumn = e.Column;
+            _sortAscending = true;
+        }
+
+        UpdateProcessList();
+    }
+
+    private void UpdateProcessList()
+    {
+        List<ProcessUsageInfo> processes =
+            _processMonitor.GetTopProcesses(
+                _systemMonitor.RamTotalMb,
+                20
+            );
+
+        processListView.BeginUpdate();
+
+        try
+        {
+            processListView.Items.Clear();
+
+            foreach (ProcessUsageInfo process in processes)
+            {
+                ListViewItem item = new(process.Name);
+                item.Tag = process;
+
+                processListView.Sort();
+                item.SubItems.Add(
+                    $"{process.CpuPercent:F1}%"
+                );
+
+                item.SubItems.Add(
+                    $"{process.MemoryMb:F0} МБ ({process.MemoryPercent:F1}%)"
+                );
+
+                item.SubItems.Add(
+                    process.ProcessId.ToString()
+                );
+
+                item.UseItemStyleForSubItems = false;
+
+                item.SubItems[1].BackColor =
+                    GetUsageBackground(process.CpuPercent);
+
+                item.SubItems[1].ForeColor =
+                    GetUsageForeground(process.CpuPercent);
+
+                item.SubItems[2].BackColor =
+                    GetUsageBackground(process.MemoryPercent);
+
+                item.SubItems[2].ForeColor =
+                    GetUsageForeground(process.MemoryPercent);
+
+                processListView.Items.Add(item);
+
+            }
+
+            processListView.ListViewItemSorter =
+                new ProcessListViewComparer(_sortColumn, _sortAscending);
+
+            processListView.Sort();
+        }
+
+        finally
+        {
+            processListView.EndUpdate();
+        }
+    }
+
+    private Color GetUsageBackground(double usage)
+    {
+        if (usage < 5)
+            return Color.Honeydew;
+
+        if (usage < 15)
+            return Color.LemonChiffon;
+
+        return Color.MistyRose;
+    }
+
+    private Color GetUsageForeground(double usage)
+    {
+        if (usage < 5)
+            return Color.DarkGreen;
+
+        if (usage < 15)
+            return Color.DarkOrange;
+
+        return Color.DarkRed;
+    }
+
 
     private Color GetLoadColor(double load)
     {
@@ -219,5 +325,76 @@ public partial class MainForm : Form
             return Color.DarkOrange;
 
         return Color.Firebrick;
+    }
+
+    private List<int> _selectedBackgroundProcessIds = new();
+
+    private void backgroundProcessesButton_Click(
+        object? sender,
+        EventArgs e)
+    {
+        using BackgroundProcessesForm form =
+    new(_processManager, _selectedBackgroundProcessIds);
+
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            _selectedBackgroundProcessIds =
+                form.SelectedProcessIds;
+
+            MessageBox.Show(
+                $"Выбрано процессов: {_selectedBackgroundProcessIds.Count}",
+                "IDE Booster",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information
+            );
+        }
+    }
+}
+
+public class ProcessListViewComparer : System.Collections.IComparer
+{
+    private readonly int _column;
+    private readonly bool _ascending;
+
+    public ProcessListViewComparer(int column, bool ascending)
+    {
+        _column = column;
+        _ascending = ascending;
+    }
+
+    public int Compare(object? x, object? y)
+    {
+        if (x is not ListViewItem itemX ||
+            y is not ListViewItem itemY)
+        {
+            return 0;
+        }
+
+        if (itemX.Tag is not ProcessUsageInfo processX ||
+            itemY.Tag is not ProcessUsageInfo processY)
+        {
+            return 0;
+        }
+
+        int result = _column switch
+        {
+            0 => string.Compare(
+                processX.Name,
+                processY.Name,
+                StringComparison.OrdinalIgnoreCase),
+
+            1 => processX.CpuPercent.CompareTo(
+                processY.CpuPercent),
+
+            2 => processX.MemoryMb.CompareTo(
+                processY.MemoryMb),
+
+            3 => processX.ProcessId.CompareTo(
+                processY.ProcessId),
+
+            _ => 0
+        };
+
+        return _ascending ? result : -result;
     }
 }
