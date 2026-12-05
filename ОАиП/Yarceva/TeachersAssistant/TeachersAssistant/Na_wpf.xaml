@@ -161,6 +161,7 @@
                     <RadioButton Content="Неаттестации" Style="{StaticResource MenuButton}" IsChecked="True" GroupName="Menu"/>
                     <RadioButton Content="Статистика опозданий" Style="{StaticResource MenuButton}" GroupName="Menu" Click="StatisticsOnLateness_ButtonClick"/>
                     <RadioButton Content="Средние оценки" Style="{StaticResource MenuButton}" GroupName="Menu" Click="AverageGrades_ButtonClick"/>
+                    <RadioButton Content="Добавить +" Style="{StaticResource MenuButton}" GroupName="Menu" Click="AddStudentsInfo_ButtonClick"/>
                 </StackPanel>
             </Grid>
         </Border>

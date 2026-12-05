@@ -21,16 +21,112 @@ namespace TeachersAssistant
     {
         private string connectionString = "Host=localhost;Port=5432;Database=teacher_ass;Username=postgres;Password=0000";
         List<GroupItem> groupsList = new List<GroupItem>();
+        bool isUpdating = false;
 
         public ExpiredHW_wpf()
         {
             InitializeComponent();
         }
         private void Window_Loaded(object sender, RoutedEventArgs e)
-        { 
+        {
+            CheckAndCreateDatabase();
             LoadGroupsFromDB();
             ListFill();
             CbAllGroups.IsChecked = true;
+        }
+        public void CheckAndCreateDatabase()
+        {
+            // 1. Строка подключения к системной базе "postgres" (она есть всегда)
+            string adminConnectionString = "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=0000";
+            string targetDbName = "teacher_ass"; // Имя твоей базы
+
+            try
+            {
+                using (NpgsqlConnection conn = new NpgsqlConnection(adminConnectionString))
+                {
+                    conn.Open();
+
+                    // 2. Проверяем, существует ли база данных
+                    bool dbExists = false;
+                    using (var cmd = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = @dbname", conn))
+                    {
+                        cmd.Parameters.AddWithValue("dbname", targetDbName);
+                        dbExists = cmd.ExecuteScalar() != null;
+                    }
+
+                    // 3. Если базы нет - создаем её и все таблицы
+                    if (!dbExists)
+                    {
+                        // Создаем саму базу
+                        using (var cmd = new NpgsqlCommand($"CREATE DATABASE {targetDbName}", conn))
+                        {
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        // Теперь подключаемся уже к новой базе, чтобы создать таблицы
+                        string targetConnectionString = $"Host=localhost;Port=5432;Database={targetDbName};Username=postgres;Password=0000";
+                        using (NpgsqlConnection targetConn = new NpgsqlConnection(targetConnectionString))
+                        {
+                            targetConn.Open();
+
+                            // SQL скрипт для создания всех твоих таблиц
+                            string createTablesSql = @"
+                        CREATE TABLE students (
+                            id                      INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                            students_group          VARCHAR(50)  NOT NULL,
+                            full_name               VARCHAR(255) NOT NULL,
+                            overdue_hw_count        INT NOT NULL DEFAULT 0,
+                            non_attestation_count   INT NOT NULL DEFAULT 0,
+                            lateness_count          INT NOT NULL DEFAULT 0
+                        );
+                        CREATE TABLE overdue_hw (
+                            id            INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                            student_id    INT          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+                            subject       VARCHAR(100) NOT NULL,
+                            overdue_date  DATE         NOT NULL,
+                            retake        BOOLEAN      NOT NULL DEFAULT TRUE
+                        );
+                        CREATE TABLE lateness (
+                            id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                            student_id     INT          NOT NULL REFERENCES students(id),
+                            subject        VARCHAR(100) NOT NULL,
+                            lateness_date  DATE         NOT NULL
+                        );
+                        CREATE TABLE non_attestation (
+                            id             INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                            student_id     INT          NOT NULL REFERENCES students(id),
+                            subject        VARCHAR(100) NOT NULL,
+                            na_date        DATE         NOT NULL,
+                            retake_count   INT          NOT NULL CHECK (retake_count BETWEEN 0 AND 3)
+                        );
+                        CREATE TABLE hw_marks (
+                            id          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                            student_id  INT          NOT NULL REFERENCES students(id),
+                            subject     VARCHAR(100) NOT NULL,
+                            mark_date   DATE         NOT NULL,
+                            mark        INT          NOT NULL CHECK (mark BETWEEN 1 AND 12),
+                            overdue     BOOLEAN      NOT NULL DEFAULT FALSE
+                        );
+                        CREATE TABLE cw_marks (
+                            id          INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                            student_id  INT          NOT NULL REFERENCES students(id),
+                            subject     VARCHAR(100) NOT NULL,
+                            mark_date   DATE         NOT NULL,
+                            mark        INT          NOT NULL CHECK (mark BETWEEN 1 AND 12)
+                        );";
+
+                            using (var cmd = new NpgsqlCommand(createTablesSql, targetConn))
+                            {
+                                cmd.ExecuteNonQuery();
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка при проверке/создании БД: {ex.Message}", "Ошибка БД", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
         public void ListFill()
         {
@@ -76,7 +172,6 @@ namespace TeachersAssistant
         private void LoadGroupsFromDB()
         {
             groupsList.Clear();
-
             using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
             {
                 conn.Open();
@@ -88,12 +183,48 @@ namespace TeachersAssistant
                         groupsList.Add(new GroupItem
                         {
                             GroupName = reader.GetString(0),
-                            IsChecked = false
+                            IsChecked = true // По умолчанию все включены
                         });
                     }
                 }
             }
             GroupsItemsControl.ItemsSource = groupsList;
+        }
+
+        private void CbAllGroups_Checked(object sender, RoutedEventArgs e)
+        {
+            if (isUpdating) return;
+            isUpdating = true;
+            if (groupsList != null)
+            {
+                foreach (var group in groupsList) group.IsChecked = true;
+            }
+            isUpdating = false;
+            ListFill();
+        }
+
+        private void CbAllGroups_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (isUpdating) return;
+            isUpdating = true;
+            if (groupsList != null)
+            {
+                foreach (var group in groupsList) group.IsChecked = false;
+            }
+            isUpdating = false;
+            ListFill();
+        }
+
+        private void GroupCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (isUpdating) return;
+            if (CbAllGroups != null && CbAllGroups.IsChecked == true)
+            {
+                isUpdating = true;
+                CbAllGroups.IsChecked = false;
+                isUpdating = false;
+            }
+            ListFill();
         }
 
 
@@ -116,30 +247,13 @@ namespace TeachersAssistant
             averageGrades_wpf.Show();
             this.Close();
         }
-
-        //Галочки по группам
-        private void CbAllGroups_Checked(object sender, RoutedEventArgs e)
+        private void AddStudentsInfo_ButtonClick(object sender, RoutedEventArgs e)
         {
-            foreach (var group in groupsList)
-            {
-                group.IsChecked = false;
-            }
-            ListFill(); 
+            AddStudentsInfo_wpf addStudentsInfo_wpf = new AddStudentsInfo_wpf();
+            addStudentsInfo_wpf.Show();
+            this.Close();
         }
-        private void GroupCheckBox_Changed(object sender, RoutedEventArgs e)
-        {
-            if (CbAllGroups != null && CbAllGroups.IsChecked == true)
-            {
-                CbAllGroups.IsChecked = false; 
-            }
-            ListFill();
-        }
-        //
 
-        private void StudentsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-
-        }
         
     }
 }

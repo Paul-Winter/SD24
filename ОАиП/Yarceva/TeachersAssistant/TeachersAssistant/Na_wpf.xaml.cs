@@ -113,6 +113,12 @@ namespace TeachersAssistant
             averageGrades_wpf.Show();
             this.Close();
         }
+        private void AddStudentsInfo_ButtonClick(object sender, RoutedEventArgs e)
+        {
+            AddStudentsInfo_wpf addStudentsInfo_wpf = new AddStudentsInfo_wpf();
+            addStudentsInfo_wpf.Show();
+            this.Close();
+        }
 
         //Галочки по группам
         private void CbAllGroups_Checked(object sender, RoutedEventArgs e)

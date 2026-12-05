@@ -176,5 +176,12 @@ namespace TeachersAssistant
             statisticsOnLateness_wpf.Show();
             this.Close();
         }
+        private void AddStudentsInfo_ButtonClick(object sender, RoutedEventArgs e)
+        {
+            AddStudentsInfo_wpf addStudentsInfo_wpf = new AddStudentsInfo_wpf();
+            addStudentsInfo_wpf.Show();
+            this.Close();
+        }
+
     }
 }

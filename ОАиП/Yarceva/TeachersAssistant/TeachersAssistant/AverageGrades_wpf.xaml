@@ -156,6 +156,7 @@
                     <RadioButton Content="Неаттестации" Style="{StaticResource MenuButton}" GroupName="Menu" Click="Na_ButtonClick"/>
                     <RadioButton Content="Статистика опозданий" Style="{StaticResource MenuButton}" GroupName="Menu" Click="StatisticsOnLateness_ButtonClick"/>
                     <RadioButton Content="Средние оценки" Style="{StaticResource MenuButton}" IsChecked="True" GroupName="Menu"/>
+                    <RadioButton Content="Добавить +" Style="{StaticResource MenuButton}" GroupName="Menu" Click="AddStudentsInfo_ButtonClick"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -212,7 +213,20 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="2*"/>
                             <DataGridTextColumn Header="Группа" Binding="{Binding StudentsGroup}" Width="1*"/>
-                            <DataGridTextColumn Header="Работа на паре" Binding="{Binding AverageCWMarks}" Width="1.5*"/>
+
+                            <!-- Работа на паре -->
+                            <DataGridTextColumn Header="Работа на паре" Binding="{Binding AverageCWMarks}" Width="1.5*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#188194"/>
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <!-- ВАЖНО: Закрываем этот столбец! -->
+
+                            <!-- Домашняя работа -->
                             <DataGridTextColumn Header="Домашняя работа" Binding="{Binding AverageHWMarks}" Width="1.5*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
@@ -222,6 +236,8 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
+                            <!-- И закрываем этот! -->
+
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
