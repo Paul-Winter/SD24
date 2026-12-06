@@ -53,9 +53,7 @@ public partial class MainForm : Form
             return;
         }
 
-        bool result = _optimizationManager.Start(
-            _ideManager.SelectedIdeName
-        );
+        bool result = _optimizationManager.Start(_ideManager.SelectedIdeName, _selectedBackgroundProcessIds);
 
         if (result)
         {
@@ -283,8 +281,6 @@ public partial class MainForm : Form
 
             processListView.ListViewItemSorter =
                 new ProcessListViewComparer(_sortColumn, _sortAscending);
-
-            processListView.Sort();
         }
 
         finally
