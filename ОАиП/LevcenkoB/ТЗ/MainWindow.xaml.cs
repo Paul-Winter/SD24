@@ -14,6 +14,7 @@ namespace TeacherScheduleApp
         public MainWindow()
         {
             InitializeComponent();
+
             LoadFilters();
         }
 

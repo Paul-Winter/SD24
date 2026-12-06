@@ -89,6 +89,7 @@
     <Compile Include="ClassroomsWindow.xaml.cs">
       <DependentUpon>ClassroomsWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="DatabaseInitializer.cs" />
     <Compile Include="SubjectsWindow.xaml.cs">
       <DependentUpon>SubjectsWindow.xaml</DependentUpon>
     </Compile>
