@@ -20,7 +20,14 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
+
+        processListView.Columns.Add("Процесс", 180);
+        processListView.Columns.Add("CPU", 90);
+        processListView.Columns.Add("RAM", 180);
+        processListView.Columns.Add("PID", 90);
+
         processListView.ColumnClick += ProcessListView_ColumnClick;
+
         _optimizationManager = new OptimizationManager(_processManager);
 
         _monitorTimer.Tick += (sender, e) =>
@@ -248,18 +255,13 @@ public partial class MainForm : Form
                 ListViewItem item = new(process.Name);
                 item.Tag = process;
 
-                processListView.Sort();
-                item.SubItems.Add(
-                    $"{process.CpuPercent:F1}%"
-                );
+                item.SubItems.Add($"{process.CpuPercent:F1}%");
 
                 item.SubItems.Add(
                     $"{process.MemoryMb:F0} МБ ({process.MemoryPercent:F1}%)"
                 );
 
-                item.SubItems.Add(
-                    process.ProcessId.ToString()
-                );
+                item.SubItems.Add(process.ProcessId.ToString());
 
                 item.UseItemStyleForSubItems = false;
 
@@ -276,19 +278,18 @@ public partial class MainForm : Form
                     GetUsageForeground(process.MemoryPercent);
 
                 processListView.Items.Add(item);
-
             }
 
             processListView.ListViewItemSorter =
                 new ProcessListViewComparer(_sortColumn, _sortAscending);
-        }
 
+            processListView.Sort();
+        }
         finally
         {
             processListView.EndUpdate();
         }
     }
-
     private Color GetUsageBackground(double usage)
     {
         if (usage < 5)
