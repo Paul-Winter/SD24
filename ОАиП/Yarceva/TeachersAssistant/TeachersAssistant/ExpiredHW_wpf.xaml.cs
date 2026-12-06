@@ -195,9 +195,13 @@ namespace TeachersAssistant
         {
             if (isUpdating) return;
             isUpdating = true;
+
             if (groupsList != null)
             {
-                foreach (var group in groupsList) group.IsChecked = true;
+                foreach (var group in groupsList)
+                {
+                    group.IsChecked = true;
+                }
             }
             isUpdating = false;
             ListFill();
@@ -207,9 +211,13 @@ namespace TeachersAssistant
         {
             if (isUpdating) return;
             isUpdating = true;
+
             if (groupsList != null)
             {
-                foreach (var group in groupsList) group.IsChecked = false;
+                foreach (var group in groupsList)
+                {
+                    group.IsChecked = false;
+                }
             }
             isUpdating = false;
             ListFill();
@@ -218,6 +226,7 @@ namespace TeachersAssistant
         private void GroupCheckBox_Changed(object sender, RoutedEventArgs e)
         {
             if (isUpdating) return;
+
             if (CbAllGroups != null && CbAllGroups.IsChecked == true)
             {
                 isUpdating = true;

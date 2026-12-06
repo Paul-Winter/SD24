@@ -191,29 +191,28 @@
                     <Border Grid.Row="0" Background="#F8F9FA" CornerRadius="8" Padding="15" Margin="0,0,0,20">
                         <StackPanel>
                             <TextBlock Text="Фильтр по группам:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,10"/>
-
                             <WrapPanel>
-                                <!-- Главная галочка остается как есть -->
-                                <CheckBox x:Name="CbAllGroups" Content="Все группы" Style="{StaticResource ModernCheckBox}" IsChecked="False" Margin="0,0,30,0" Checked="CbAllGroups_Checked"/>
+                                <!-- Главная галочка. ОБЯЗАТЕЛЬНО добавь Unchecked! -->
+                                <CheckBox x:Name="CbAllGroups" Content="Все группы" Style="{StaticResource ModernCheckBox}" 
+                      IsChecked="False" Margin="0,0,30,0" 
+                      Checked="CbAllGroups_Checked" Unchecked="CbAllGroups_Unchecked"/>
 
                                 <Border Width="2" Background="#DDDDDD" Margin="0,0,30,0" CornerRadius="1"/>
 
-                                <!-- ВОТ СЮДА ВСТАВЛЯЕМ ДИНАМИЧЕСКИЙ СПИСОК -->
+                                <!-- Динамические галочки -->
                                 <ItemsControl x:Name="GroupsItemsControl">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <WrapPanel/>
-                                            <!-- Чтобы они переносились на новую строку, если не влезают -->
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <!-- ВАЖНО: вешаем событие Checked и Unchecked, чтобы фильтровать таблицу при клике -->
                                             <CheckBox Content="{Binding GroupName}" 
-              IsChecked="{Binding IsChecked}" 
-              Style="{StaticResource SpecificGroupCheckBox}" 
-              Checked="GroupCheckBox_Changed" 
-              Unchecked="GroupCheckBox_Changed"/>
+                                  IsChecked="{Binding IsChecked, Mode=TwoWay}" 
+                                  Style="{StaticResource SpecificGroupCheckBox}" 
+                                  Checked="GroupCheckBox_Changed" 
+                                  Unchecked="GroupCheckBox_Changed"/>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

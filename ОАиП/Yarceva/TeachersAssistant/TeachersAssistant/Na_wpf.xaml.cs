@@ -21,7 +21,7 @@ namespace TeachersAssistant
     {
         private string connectionString = "Host=localhost;Port=5432;Database=teacher_ass;Username=postgres;Password=0000";
         List<GroupItem> groupsList = new List<GroupItem>();
-
+        bool isUpdating = false;
         public Na_wpf()
         {
             InitializeComponent();
@@ -123,17 +123,45 @@ namespace TeachersAssistant
         //Галочки по группам
         private void CbAllGroups_Checked(object sender, RoutedEventArgs e)
         {
-            foreach (var group in groupsList)
+            if (isUpdating) return;
+            isUpdating = true;
+
+            if (groupsList != null)
             {
-                group.IsChecked = false;
+                foreach (var group in groupsList)
+                {
+                    group.IsChecked = true;
+                }
             }
+            isUpdating = false;
             ListFill();
         }
+
+        private void CbAllGroups_Unchecked(object sender, RoutedEventArgs e)
+        {
+            if (isUpdating) return;
+            isUpdating = true;
+
+            if (groupsList != null)
+            {
+                foreach (var group in groupsList)
+                {
+                    group.IsChecked = false;
+                }
+            }
+            isUpdating = false;
+            ListFill();
+        }
+
         private void GroupCheckBox_Changed(object sender, RoutedEventArgs e)
         {
+            if (isUpdating) return;
+
             if (CbAllGroups != null && CbAllGroups.IsChecked == true)
             {
+                isUpdating = true;
                 CbAllGroups.IsChecked = false;
+                isUpdating = false;
             }
             ListFill();
         }

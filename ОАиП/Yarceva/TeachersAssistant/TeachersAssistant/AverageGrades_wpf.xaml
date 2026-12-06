@@ -93,11 +93,13 @@
             </Setter>
         </Style>
 
-        <!-- ВАЖНО: Стиль для динамических групп. Тут есть x:Key, из-за которого была ошибка! -->
+        <!-- Стиль для групп (наследуется от ModernCheckBox, добавляет блокировку) -->
         <Style x:Key="SpecificGroupCheckBox" TargetType="CheckBox" BasedOn="{StaticResource ModernCheckBox}">
             <Style.Triggers>
+                <!-- Если "Все группы" выбрано, то эти галочки становятся неактивными и бледными -->
                 <DataTrigger Binding="{Binding ElementName=CbAllGroups, Path=IsChecked}" Value="True">
                     <Setter Property="IsEnabled" Value="False"/>
+                    <Setter Property="Opacity" Value="0.4"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
