@@ -158,6 +158,7 @@ namespace TeacherScheduleApp
             int totalStudents = GetSelectedStudentCount();
             string classroomNumber = Convert.ToString(classroomRow["number"]);
             DateTime lessonDate = LessonDatePicker.SelectedDate.Value.Date;
+            // Учебная нагрузка хранится в академических часах: 1 академический час = 45 минут.
             decimal durationMinutes = Convert.ToDecimal((endTime - startTime).TotalMinutes);
             decimal hours = Math.Round(durationMinutes / 45m, 1, MidpointRounding.AwayFromZero);
             ComboBoxItem typeItem = LessonTypeComboBox.SelectedItem as ComboBoxItem;
@@ -166,6 +167,8 @@ namespace TeacherScheduleApp
             int weekNumber = CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(
                 lessonDate, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
 
+            // Учебный год: сентябрь-декабрь относятся к году, который начинается в этом году;
+            // январь-август — к учебному году, начавшемуся в предыдущем календарном году.
             string academicYear = lessonDate.Month >= 9
                 ? lessonDate.Year + "-" + (lessonDate.Year + 1)
                 : (lessonDate.Year - 1) + "-" + lessonDate.Year;
@@ -210,6 +213,7 @@ namespace TeacherScheduleApp
                             }
                         }
 
+                        // Каждая выбранная группа должна иметь учебный план на соответствующий год и семестр.
                         foreach (int groupId in groupIds)
                         {
                             decimal plannedHours;
@@ -268,6 +272,7 @@ namespace TeacherScheduleApp
                             }
                         }
 
+                        // Проверка пересечений преподавателя, выбранных групп и аудитории.
                         const string conflictSql = @"
                             SELECT COUNT(*) FROM schedule s
                             WHERE s.lesson_date=@date AND s.status <> 'отменено'

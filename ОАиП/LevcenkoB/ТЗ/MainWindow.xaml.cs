@@ -11,22 +11,9 @@ namespace TeacherScheduleApp
     {
         private string connectionString = "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
 
-        private DateTime weekStart = GetMonday(DateTime.Today);
-        private bool isUpdatingWeekDate;
-
-        private static DateTime GetMonday(DateTime date)
-        {
-            int daysFromMonday = ((int)date.DayOfWeek + 6) % 7;
-            return date.Date.AddDays(-daysFromMonday);
-        }
-
         public MainWindow()
         {
             InitializeComponent();
-
-            isUpdatingWeekDate = true;
-            dpWeekDate.SelectedDate = DateTime.Today;
-            isUpdatingWeekDate = false;
 
             LoadFilters();
         }
@@ -162,162 +149,76 @@ namespace TeacherScheduleApp
             WeekGrid.RowDefinitions.Clear();
             WeekGrid.ColumnDefinitions.Clear();
 
-            // Первый столбец - время, остальные семь - дни недели.
             WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-            for (int i = 0; i < 7; i++)
-                WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < 6; i++) WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(60) });
+            string[] times = { "09:00 - 10:30", "10:40 - 12:10", "12:40 - 14:10", "14:20 - 15:50", "16:00 - 17:30" };
+            for (int i = 0; i < times.Length; i++) WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) });
 
-            string[] times =
-            {
-                "09:00 - 10:30",
-                "10:40 - 12:10",
-                "12:40 - 14:10",
-                "14:20 - 15:50",
-                "16:00 - 17:30"
-            };
-
-            for (int i = 0; i < times.Length; i++)
-                WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) });
-
-            Brush headerBackground = (Brush)new BrushConverter().ConvertFrom("#F3F4F6");
-            Brush borderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB");
-            Brush mutedBrush = (Brush)new BrushConverter().ConvertFrom("#6B7280");
-
-            Border timeHeader = new Border
-            {
-                Background = headerBackground,
-                BorderBrush = borderBrush,
-                BorderThickness = new Thickness(0, 0, 1, 1)
-            };
-
-            timeHeader.Child = new TextBlock
-            {
-                Text = "Время",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                FontWeight = FontWeights.Bold,
-                Foreground = mutedBrush
-            };
-
-            Grid.SetRow(timeHeader, 0);
-            Grid.SetColumn(timeHeader, 0);
+            Border timeHeader = new Border { Background = (Brush)new BrushConverter().ConvertFrom("#F3F4F6"), BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
+            TextBlock timeText = new TextBlock { Text = "Время", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Bold, Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280") };
+            timeHeader.Child = timeText;
+            Grid.SetRow(timeHeader, 0); Grid.SetColumn(timeHeader, 0);
             WeekGrid.Children.Add(timeHeader);
 
-            string[] dayNames = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" };
+            DateTime today = DateTime.Today;
+            int diff = (7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7;
+            DateTime monday = today.AddDays(-1 * diff);
+            string[] dayNames = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
 
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 6; i++)
             {
-                DateTime currentDate = weekStart.AddDays(i);
+                DateTime currentDate = monday.AddDays(i);
+                Border dayHeader = new Border { Background = (Brush)new BrushConverter().ConvertFrom("#F3F4F6"), BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
+                StackPanel sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
-                Border dayHeader = new Border
-                {
-                    Background = headerBackground,
-                    BorderBrush = borderBrush,
-                    BorderThickness = new Thickness(0, 0, 1, 1)
-                };
+                sp.Children.Add(new TextBlock { Text = dayNames[i], FontWeight = FontWeights.Bold, Foreground = (Brush)new BrushConverter().ConvertFrom("#374151"), HorizontalAlignment = HorizontalAlignment.Center });
 
-                StackPanel panel = new StackPanel
-                {
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                };
+                if (currentDate.Date == today.Date)
+                    sp.Children.Add(new TextBlock { Text = currentDate.ToString("dd.MM.yyyy"), Foreground = (Brush)new BrushConverter().ConvertFrom("#EF4444"), FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
+                else
+                    sp.Children.Add(new TextBlock { Text = currentDate.ToString("dd.MM.yyyy"), Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280"), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
 
-                panel.Children.Add(new TextBlock
-                {
-                    Text = dayNames[i],
-                    FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(55, 65, 81)),
-                    HorizontalAlignment = HorizontalAlignment.Center
-                });
-
-                panel.Children.Add(new TextBlock
-                {
-                    Text = currentDate.ToString("dd.MM.yyyy"),
-                    Foreground = currentDate.Date == DateTime.Today
-                        ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
-                        : mutedBrush,
-                    FontWeight = currentDate.Date == DateTime.Today
-                        ? FontWeights.Bold : FontWeights.Normal,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    FontSize = 11
-                });
-
-                dayHeader.Child = panel;
-                Grid.SetRow(dayHeader, 0);
-                Grid.SetColumn(dayHeader, i + 1);
+                dayHeader.Child = sp;
+                Grid.SetRow(dayHeader, 0); Grid.SetColumn(dayHeader, i + 1);
                 WeekGrid.Children.Add(dayHeader);
             }
 
             for (int i = 0; i < times.Length; i++)
             {
-                Border timeCell = new Border
-                {
-                    BorderBrush = borderBrush,
-                    BorderThickness = new Thickness(0, 0, 1, 1),
-                    Background = (Brush)new BrushConverter().ConvertFrom("#F9FAFB"),
-                    Child = new TextBlock
-                    {
-                        Text = times[i],
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        FontSize = 12,
-                        Foreground = mutedBrush
-                    }
-                };
-
-                Grid.SetRow(timeCell, i + 1);
-                Grid.SetColumn(timeCell, 0);
-                WeekGrid.Children.Add(timeCell);
+                Border b = new Border { BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1), Background = (Brush)new BrushConverter().ConvertFrom("#F9FAFB") };
+                TextBlock tb = new TextBlock { Text = times[i], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280") };
+                b.Child = tb;
+                Grid.SetRow(b, i + 1); Grid.SetColumn(b, 0);
+                WeekGrid.Children.Add(b);
             }
 
-            for (int rowIndex = 1; rowIndex <= times.Length; rowIndex++)
+            for (int r = 1; r <= times.Length; r++)
             {
-                for (int columnIndex = 1; columnIndex <= 7; columnIndex++)
+                for (int c = 1; c <= 6; c++)
                 {
-                    Border cell = new Border
-                    {
-                        BorderBrush = borderBrush,
-                        BorderThickness = new Thickness(0, 0, 1, 1)
-                    };
-
-                    Grid.SetRow(cell, rowIndex);
-                    Grid.SetColumn(cell, columnIndex);
-                    WeekGrid.Children.Add(cell);
+                    Border b = new Border { BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
+                    Grid.SetRow(b, r); Grid.SetColumn(b, c);
+                    WeekGrid.Children.Add(b);
                 }
             }
 
-            if (WeekRangeText != null)
-            {
-                DateTime weekEnd = weekStart.AddDays(6);
-                WeekRangeText.Text = weekStart.ToString("dd.MM.yyyy") +
-                    " - " + weekEnd.ToString("dd.MM.yyyy");
-            }
-
-            DataView view = ScheduleDataGrid.ItemsSource as DataView;
-            if (view == null) return;
-
-            DateTime weekEndExclusive = weekStart.AddDays(7);
-
+            DataView view = (DataView)ScheduleDataGrid.ItemsSource;
             foreach (DataRowView row in view)
             {
-                DateTime lessonDate = Convert.ToDateTime(row["Дата"]).Date;
+                int dayOfWeek = Convert.ToInt32(row["DayOfWeek"]);
+                if (dayOfWeek > 6) continue;
 
-                if (lessonDate < weekStart || lessonDate >= weekEndExclusive)
-                    continue;
+                TimeSpan startTime = ((TimeSpan)row["StartTime"]);
+                int rowIdx = -1;
 
-                int dayColumn = ((int)lessonDate.DayOfWeek + 6) % 7 + 1;
-
-                TimeSpan startTime = (TimeSpan)row["StartTime"];
-                int rowIndex;
-
-                if (startTime.Hours == 9) rowIndex = 1;
-                else if (startTime.Hours == 10) rowIndex = 2;
-                else if (startTime.Hours == 12 || startTime.Hours == 13) rowIndex = 3;
-                else if (startTime.Hours == 14 || startTime.Hours == 15) rowIndex = 4;
-                else if (startTime.Hours >= 16) rowIndex = 5;
-                else rowIndex = 1;
+                if (startTime.Hours == 9) rowIdx = 1;
+                else if (startTime.Hours == 10) rowIdx = 2;
+                else if (startTime.Hours == 12 || startTime.Hours == 13) rowIdx = 3;
+                else if (startTime.Hours == 14 || startTime.Hours == 15) rowIdx = 4;
+                else if (startTime.Hours >= 16) rowIdx = 5;
+                else rowIdx = 1;
 
                 Border card = new Border
                 {
@@ -329,72 +230,17 @@ namespace TeacherScheduleApp
                     BorderThickness = new Thickness(2, 0, 0, 0)
                 };
 
-                StackPanel cardContent = new StackPanel();
+                StackPanel sp = new StackPanel();
+                sp.Children.Add(new TextBlock { Text = row["Предмет"].ToString(), FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(67, 56, 202)), TextWrapping = TextWrapping.Wrap, FontSize = 11 });
+                sp.Children.Add(new TextBlock { Text = row["Группа"].ToString(), Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)), FontSize = 10, Margin = new Thickness(0, 2, 0, 0) });
+                sp.Children.Add(new TextBlock { Text = "ауд. " + row["Аудитория"].ToString(), Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)), FontSize = 10 });
 
-                cardContent.Children.Add(new TextBlock
-                {
-                    Text = row["Предмет"].ToString(),
-                    FontWeight = FontWeights.Bold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(67, 56, 202)),
-                    TextWrapping = TextWrapping.Wrap,
-                    FontSize = 11
-                });
+                card.Child = sp;
 
-                cardContent.Children.Add(new TextBlock
-                {
-                    Text = row["Группа"].ToString(),
-                    Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
-                    FontSize = 10,
-                    Margin = new Thickness(0, 2, 0, 0)
-                });
-
-                cardContent.Children.Add(new TextBlock
-                {
-                    Text = "ауд. " + row["Аудитория"].ToString(),
-                    Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
-                    FontSize = 10
-                });
-
-                card.Child = cardContent;
-
-                Grid.SetRow(card, rowIndex);
-                Grid.SetColumn(card, dayColumn);
+                Grid.SetRow(card, rowIdx);
+                Grid.SetColumn(card, dayOfWeek);
                 WeekGrid.Children.Add(card);
             }
-        }
-
-        private void dpWeekDate_SelectedDateChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (isUpdatingWeekDate || dpWeekDate.SelectedDate == null)
-                return;
-
-            weekStart = GetMonday(dpWeekDate.SelectedDate.Value);
-            DrawWeekGrid();
-        }
-
-        private void SetDisplayedWeek(DateTime date)
-        {
-            weekStart = GetMonday(date);
-            isUpdatingWeekDate = true;
-            dpWeekDate.SelectedDate = weekStart;
-            isUpdatingWeekDate = false;
-
-            DrawWeekGrid();
-        }
-
-        private void btnPreviousWeek_Click(object sender, RoutedEventArgs e)
-        {
-            SetDisplayedWeek(weekStart.AddDays(-7));
-        }
-
-        private void btnNextWeek_Click(object sender, RoutedEventArgs e)
-        {
-            SetDisplayedWeek(weekStart.AddDays(7));
-        }
-
-        private void btnCurrentWeek_Click(object sender, RoutedEventArgs e)
-        {
-            SetDisplayedWeek(DateTime.Today);
         }
 
         private void LoadAssessments()
@@ -482,7 +328,7 @@ namespace TeacherScheduleApp
         }
 
         private void btnOpenTeachers_Click(object sender, RoutedEventArgs e) { try { new TeachersListWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnOpenGroups_Click(object sender, RoutedEventArgs e) { try { new GroupsWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
+        private void btnOpenGroups_Click(object sender, RoutedEventArgs e) { try { new GroupsWindow().ShowDialog(); LoadFilters(); LoadData(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
         private void btnClassrooms_Click(object sender, RoutedEventArgs e) { try { new ClassroomsWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
         private void btnSubjects_Click(object sender, RoutedEventArgs e) { try { new SubjectsWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
         private void btnHolidays_Click(object sender, RoutedEventArgs e) { try { new HolidaysWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }

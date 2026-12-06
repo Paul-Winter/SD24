@@ -1,13 +1,16 @@
 ﻿using System;
 using System.Data;
 using System.Windows;
+using System.Windows.Controls;
 using Npgsql;
 
 namespace TeacherScheduleApp
 {
     public partial class GroupsWindow : Window
     {
-        private string connectionString = "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
+        private readonly string connectionString = DatabaseInitializer.AppConnectionString;
+        private int selectedGroupId;
+        private bool loadingSelection;
 
         public GroupsWindow()
         {
@@ -17,14 +20,174 @@ namespace TeacherScheduleApp
 
         private void LoadGroups()
         {
-            using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+            try
             {
-                conn.Open();
-                NpgsqlDataAdapter adapter = new NpgsqlDataAdapter("SELECT name AS \"Группа\", student_count AS \"Студентов\", course AS \"Курс\" FROM groups ORDER BY name", conn);
-                DataTable dt = new DataTable();
-                adapter.Fill(dt);
-                GroupsGrid.ItemsSource = dt.DefaultView;
+                using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
+                {
+                    connection.Open();
+                    const string sql = @"SELECT id, name AS ""Группа"", student_count AS ""Студентов"", course AS ""Курс""
+                                         FROM groups ORDER BY name;";
+                    using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, connection))
+                    {
+                        DataTable table = new DataTable();
+                        adapter.Fill(table);
+                        GroupsGrid.ItemsSource = table.DefaultView;
+                    }
+                }
             }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить группы: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void GroupsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loadingSelection || GroupsGrid.SelectedItem == null) return;
+            DataRowView row = GroupsGrid.SelectedItem as DataRowView;
+            if (row == null) return;
+
+            loadingSelection = true;
+            try
+            {
+                selectedGroupId = Convert.ToInt32(row["id"]);
+                GroupNameTextBox.Text = Convert.ToString(row["Группа"]);
+                StudentCountTextBox.Text = Convert.ToString(row["Студентов"]);
+                int course = Convert.ToInt32(row["Курс"]);
+                CourseComboBox.SelectedIndex = course - 1;
+                FormTitle.Text = "Редактирование группы";
+            }
+            finally { loadingSelection = false; }
+        }
+
+        private void SaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            string name = GroupNameTextBox.Text.Trim();
+            int studentCount;
+            if (name.Length == 0)
+            {
+                MessageBox.Show("Введите название группы. Например: ИСП-21.", "Проверка данных", MessageBoxButton.OK, MessageBoxImage.Warning);
+                GroupNameTextBox.Focus();
+                return;
+            }
+            if (!int.TryParse(StudentCountTextBox.Text.Trim(), out studentCount) || studentCount <= 0)
+            {
+                MessageBox.Show("Количество студентов должно быть целым положительным числом. Например: 25.", "Проверка данных", MessageBoxButton.OK, MessageBoxImage.Warning);
+                StudentCountTextBox.Focus();
+                return;
+            }
+            if (CourseComboBox.SelectedItem == null)
+            {
+                MessageBox.Show("Выберите курс обучения.", "Проверка данных", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            int course = CourseComboBox.SelectedIndex + 1;
+
+            try
+            {
+                using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
+                {
+                    connection.Open();
+                    const string duplicateSql = @"SELECT COUNT(*) FROM groups
+                                                  WHERE LOWER(name) = LOWER(@name) AND id <> @id;";
+                    using (NpgsqlCommand duplicate = new NpgsqlCommand(duplicateSql, connection))
+                    {
+                        duplicate.Parameters.AddWithValue("name", name);
+                        duplicate.Parameters.AddWithValue("id", selectedGroupId);
+                        if (Convert.ToInt32(duplicate.ExecuteScalar()) > 0)
+                        {
+                            MessageBox.Show("Группа с таким названием уже существует.", "Дубликат", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            GroupNameTextBox.Focus();
+                            return;
+                        }
+                    }
+
+                    string sql = selectedGroupId == 0
+                        ? "INSERT INTO groups (name, student_count, course) VALUES (@name, @count, @course);"
+                        : "UPDATE groups SET name=@name, student_count=@count, course=@course WHERE id=@id;";
+                    using (NpgsqlCommand command = new NpgsqlCommand(sql, connection))
+                    {
+                        command.Parameters.AddWithValue("name", name);
+                        command.Parameters.AddWithValue("count", studentCount);
+                        command.Parameters.AddWithValue("course", course);
+                        if (selectedGroupId != 0) command.Parameters.AddWithValue("id", selectedGroupId);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadGroups();
+                ClearForm();
+                MessageBox.Show("Группа успешно сохранена.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (PostgresException ex) when (ex.SqlState == "23505")
+            {
+                MessageBox.Show("Группа с таким названием уже существует.", "Дубликат", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось сохранить группу: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void DeleteButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (selectedGroupId == 0)
+            {
+                MessageBox.Show("Сначала выберите группу в списке.", "Удаление", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
+                {
+                    connection.Open();
+                    const string checkSql = @"SELECT
+                        (SELECT COUNT(*) FROM schedule WHERE group_id=@id) +
+                        (SELECT COUNT(*) FROM schedule_additional_groups WHERE group_id=@id);";
+                    using (NpgsqlCommand check = new NpgsqlCommand(checkSql, connection))
+                    {
+                        check.Parameters.AddWithValue("id", selectedGroupId);
+                        if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                        {
+                            MessageBox.Show("Нельзя удалить группу: она уже используется в расписании. Сначала удалите или переназначьте связанные занятия.",
+                                "Удаление запрещено", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            return;
+                        }
+                    }
+
+                    if (MessageBox.Show("Удалить выбранную группу? Связанные записи учебной нагрузки этой группы также будут удалены.",
+                        "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+                    using (NpgsqlCommand command = new NpgsqlCommand("DELETE FROM groups WHERE id=@id;", connection))
+                    {
+                        command.Parameters.AddWithValue("id", selectedGroupId);
+                        command.ExecuteNonQuery();
+                    }
+                }
+                LoadGroups();
+                ClearForm();
+                MessageBox.Show("Группа удалена.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось удалить группу: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void NewButton_Click(object sender, RoutedEventArgs e)
+        {
+            ClearForm();
+        }
+
+        private void ClearForm()
+        {
+            selectedGroupId = 0;
+            GroupsGrid.SelectedItem = null;
+            FormTitle.Text = "Новая группа";
+            GroupNameTextBox.Clear();
+            StudentCountTextBox.Clear();
+            CourseComboBox.SelectedIndex = 0;
         }
 
         private void btnCalcLoad_Click(object sender, RoutedEventArgs e)
