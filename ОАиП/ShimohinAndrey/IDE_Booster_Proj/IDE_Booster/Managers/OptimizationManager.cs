@@ -1,4 +1,6 @@
 ﻿using System.Diagnostics;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace IDE_Booster;
 
@@ -30,6 +32,7 @@ public class OptimizationManager
             return false;
 
         bool ideBoosted = false;
+        HashSet<int> ideProcessIds = new();
 
         foreach (Process process in ideProcesses)
         {
@@ -38,6 +41,7 @@ public class OptimizationManager
                 try
                 {
                     int processId = process.Id;
+                    ideProcessIds.Add(processId);
 
                     ProcessPriorityClass originalPriority =
                         _processManager.GetPriority(process);
@@ -66,20 +70,11 @@ public class OptimizationManager
             return false;
         }
 
-        // Запоминаем PID процессов самой IDE,
-        // чтобы случайно не понизить их приоритет.
-        HashSet<int> ideProcessIds = ideProcesses
-            .Select(p => p.Id)
-            .ToHashSet();
-
-        // Понижаем приоритет выбранных фоновых процессов.
         foreach (int processId in backgroundProcessIds.Distinct())
         {
             if (processId == Environment.ProcessId ||
                 ideProcessIds.Contains(processId))
-            {
                 continue;
-            }
 
             try
             {
