@@ -47,6 +47,7 @@ namespace IDE_Booster
         /// </summary>
         private void InitializeComponent()
         {
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
             selectButton = new Button();
             launchButton = new Button();
             nameLabel = new Label();
@@ -64,7 +65,6 @@ namespace IDE_Booster
             processMonitorLabel = new Label();
             processListView = new ListView();
             backgroundProcessesButton = new Button();
-
             SuspendLayout();
             // 
             // selectButton
@@ -193,41 +193,46 @@ namespace IDE_Booster
             ideComboBox.Size = new Size(350, 25);
             ideComboBox.TabIndex = 1;
             ideComboBox.SelectedIndexChanged += ideComboBox_SelectedIndexChanged;
-
+            // 
+            // processMonitorLabel
+            // 
             processMonitorLabel.AutoSize = true;
             processMonitorLabel.Location = new Point(620, 20);
+            processMonitorLabel.Name = "processMonitorLabel";
+            processMonitorLabel.Size = new Size(122, 17);
+            processMonitorLabel.TabIndex = 1;
             processMonitorLabel.Text = "Монитор процессов";
-
-            processListView.Location = new Point(620, 50);
-            processListView.Size = new Size(570, 470);
-
-            processListView.View = View.Details;
+            // 
+            // processListView
+            // 
             processListView.FullRowSelect = true;
             processListView.GridLines = true;
+            processListView.Location = new Point(620, 50);
             processListView.MultiSelect = false;
-            processListView.HideSelection = false;
-
-            processListView.Columns.Add("Процесс", 220);
-            processListView.Columns.Add("CPU", 90);
-            processListView.Columns.Add("RAM", 120);
-            processListView.Columns.Add("PID", 100);
-
-
+            processListView.Name = "processListView";
+            processListView.Size = new Size(570, 470);
+            processListView.TabIndex = 2;
+            processListView.UseCompatibleStateImageBehavior = false;
+            processListView.View = View.Details;
+            // 
+            // backgroundProcessesButton
+            // 
             backgroundProcessesButton.Location = new Point(400, 205);
+            backgroundProcessesButton.Name = "backgroundProcessesButton";
             backgroundProcessesButton.Size = new Size(180, 35);
+            backgroundProcessesButton.TabIndex = 0;
             backgroundProcessesButton.Text = "Фоновые приложения";
             backgroundProcessesButton.UseVisualStyleBackColor = true;
             backgroundProcessesButton.Click += backgroundProcessesButton_Click;
-
-            Controls.Add(backgroundProcessesButton);
-            Controls.Add(processMonitorLabel);
-            Controls.Add(processListView);
             // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1220, 560);
+            Controls.Add(backgroundProcessesButton);
+            Controls.Add(processMonitorLabel);
+            Controls.Add(processListView);
             Controls.Add(findIdeButton);
             Controls.Add(ideComboBox);
             Controls.Add(selectButton);
@@ -242,6 +247,7 @@ namespace IDE_Booster
             Controls.Add(ramLabel);
             Controls.Add(ramProgressBar);
             Controls.Add(processCountLabel);
+            Icon = (Icon)resources.GetObject("$this.Icon");
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "IDE Booster";

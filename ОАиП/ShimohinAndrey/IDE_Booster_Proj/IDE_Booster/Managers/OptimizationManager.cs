@@ -1,5 +1,6 @@
-﻿
-using System.Diagnostics;
+﻿using System.Diagnostics;
+using System.Linq;
+using System.Collections.Generic;
 
 namespace IDE_Booster;
 
@@ -17,48 +18,89 @@ public class OptimizationManager
         _processManager = processManager;
     }
 
-    public bool Start(string processName)
+    public bool Start(
+        string processName,
+        IEnumerable<int> backgroundProcessIds)
     {
         if (IsActive)
             return false;
 
-        Process[] processes =
+        Process[] ideProcesses =
             _processManager.FindProcessesByName(processName);
 
-        if (processes.Length == 0)
+        if (ideProcesses.Length == 0)
             return false;
 
-        bool success = false;
+        bool ideBoosted = false;
+        HashSet<int> ideProcessIds = new();
 
-        foreach (Process process in processes)
+        foreach (Process process in ideProcesses)
         {
+            using (process)
+            {
+                try
+                {
+                    int processId = process.Id;
+                    ideProcessIds.Add(processId);
+
+                    ProcessPriorityClass originalPriority =
+                        _processManager.GetPriority(process);
+
+                    _processManager.ChangePriority(
+                        process,
+                        ProcessPriorityClass.AboveNormal
+                    );
+
+                    _originalPriorities.TryAdd(
+                        processId,
+                        originalPriority
+                    );
+
+                    ideBoosted = true;
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        if (!ideBoosted)
+        {
+            Stop();
+            return false;
+        }
+
+        foreach (int processId in backgroundProcessIds.Distinct())
+        {
+            if (processId == Environment.ProcessId ||
+                ideProcessIds.Contains(processId))
+                continue;
+
             try
             {
-                int processId = process.Id;
+                using Process process =
+                    Process.GetProcessById(processId);
 
                 ProcessPriorityClass originalPriority =
                     _processManager.GetPriority(process);
 
                 _processManager.ChangePriority(
                     process,
-                    ProcessPriorityClass.AboveNormal
+                    ProcessPriorityClass.BelowNormal
                 );
 
-                _originalPriorities[processId] = originalPriority;
-                success = true;
+                _originalPriorities.TryAdd(
+                    processId,
+                    originalPriority
+                );
             }
-            catch (Exception)
+            catch
             {
-            }
-            finally
-            {
-                process.Dispose();
             }
         }
 
-        IsActive = success;
-
-        return success;
+        IsActive = true;
+        return true;
     }
 
     public void Stop()
@@ -75,7 +117,7 @@ public class OptimizationManager
                     item.Value
                 );
             }
-            catch (Exception)
+            catch
             {
             }
         }
