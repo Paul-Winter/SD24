@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -31,8 +31,14 @@ namespace PCResourceManager.Services
         public CleanupReport Delete(IEnumerable<FileInfoModel> items, bool toRecycle)
         {
             var report = new CleanupReport();
+            string appDirectory = AppContext.BaseDirectory;
             foreach (var item in items)
             {
+                if (item.FullPath.StartsWith(appDirectory, StringComparison.OrdinalIgnoreCase))
+                {
+                    report.Errors.Add($"ЗАПРЕЩЕНО: Попытка удалить файл самой программы: {item.FullPath}");
+                    continue;
+                }
                 if (!_protection.CanDelete(item))
                 {
                     report.Errors.Add($"Пропущен (защищён/системный): {item.FullPath}");

@@ -1,17 +1,4 @@
--- ЕДИНЫЙ СКРИПТ СОЗДАНИЯ БАЗЫ ДАННЫХ TeacherScheduleApp
--- Запускать один раз через SQL Shell (psql), подключившись к базе postgres:
---   \i 'C:/путь/к/проекту/database.sql'
--- Скрипт создаёт новую базу schedule_db. Если такая база уже существует,
--- сначала сделайте резервную копию и удалите/переименуйте её вручную.
-
-CREATE DATABASE schedule_db WITH ENCODING 'UTF8' TEMPLATE template0;
-\connect schedule_db
-
 SET client_encoding = 'UTF8';
-
--- ============================================================
--- 1. СПРАВОЧНИКИ
--- ============================================================
 
 CREATE TABLE groups (
     id SERIAL PRIMARY KEY,
@@ -45,16 +32,12 @@ CREATE TABLE classrooms (
     notes TEXT
 );
 
--- Связь преподавателей и дисциплин (многие-ко-многим).
 CREATE TABLE teacher_subjects (
     teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
     subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
     PRIMARY KEY (teacher_id, subject_id)
 );
 
--- ============================================================
--- 2. КАЛЕНДАРЬ И ОТСУТСТВИЯ
--- ============================================================
 
 CREATE TABLE absences (
     id SERIAL PRIMARY KEY,
@@ -75,16 +58,13 @@ CREATE TABLE holidays (
     notes TEXT
 );
 
--- ============================================================
--- 3. РАСПИСАНИЕ
--- ============================================================
 
 CREATE TABLE schedule (
     id SERIAL PRIMARY KEY,
     teacher_id INT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
     subject_id INT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
     group_id INT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
-    auditorium_number VARCHAR(20), -- оставлено для совместимости со старым расписанием
+    auditorium_number VARCHAR(20),
     classroom_id INT REFERENCES classrooms(id) ON DELETE SET NULL,
     day_of_week INT NOT NULL CHECK (day_of_week BETWEEN 1 AND 7),
     lesson_date DATE,
@@ -93,14 +73,13 @@ CREATE TABLE schedule (
     status VARCHAR(20) NOT NULL DEFAULT 'ожидается'
         CHECK (status IN ('проведено', 'отменено', 'ожидается')),
     is_teacher_present BOOLEAN NOT NULL DEFAULT FALSE,
-    -- Академические часы: 45 минут = 1 час; 90 минут = 2 часа.
+
     hours_count NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (hours_count >= 0),
     lesson_type VARCHAR(20) NOT NULL DEFAULT 'Лекция',
     week_number INT NOT NULL DEFAULT 1 CHECK (week_number > 0),
     CHECK (end_time > start_time)
 );
 
--- Дополнительные группы, объединённые с основной на одном занятии.
 CREATE TABLE schedule_additional_groups (
     schedule_id INTEGER NOT NULL REFERENCES schedule(id) ON DELETE CASCADE,
     group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE RESTRICT,
@@ -126,9 +105,6 @@ CREATE TRIGGER trg_prevent_duplicate_main_schedule_group
 BEFORE INSERT OR UPDATE ON schedule_additional_groups
 FOR EACH ROW EXECUTE FUNCTION prevent_duplicate_main_schedule_group();
 
--- ============================================================
--- 4. УЧЕБНАЯ НАГРУЗКА
--- ============================================================
 
 CREATE TABLE group_subject_load (
     id SERIAL PRIMARY KEY,
@@ -136,7 +112,6 @@ CREATE TABLE group_subject_load (
     subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
     academic_year VARCHAR(9) NOT NULL,
     semester SMALLINT NOT NULL CHECK (semester IN (1, 2)),
-    -- Значения вводятся в академических часах по учебному плану.
     planned_hours NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (planned_hours >= 0),
     independent_work_hours NUMERIC(6,1) NOT NULL DEFAULT 0 CHECK (independent_work_hours >= 0),
     notes TEXT,
@@ -146,9 +121,6 @@ CREATE TABLE group_subject_load (
         CHECK (academic_year ~ '^[0-9]{4}-[0-9]{4}$')
 );
 
--- ============================================================
--- 5. ОЦЕНКИ
--- ============================================================
 
 CREATE TABLE grades (
     id SERIAL PRIMARY KEY,
@@ -158,9 +130,6 @@ CREATE TABLE grades (
     grade_date DATE DEFAULT CURRENT_DATE
 );
 
--- ============================================================
--- 6. ИНДЕКСЫ
--- ============================================================
 
 CREATE INDEX idx_schedule_date_time ON schedule(lesson_date, start_time, end_time);
 CREATE INDEX idx_schedule_teacher ON schedule(teacher_id);
@@ -172,9 +141,6 @@ CREATE INDEX idx_group_subject_load_group ON group_subject_load(group_id);
 CREATE INDEX idx_group_subject_load_subject ON group_subject_load(subject_id);
 CREATE INDEX idx_absences_teacher_dates ON absences(teacher_id, start_date, end_date);
 
--- ============================================================
--- 7. НАЧАЛЬНЫЕ ДАННЫЕ
--- ============================================================
 
 INSERT INTO groups (id, name, student_count, course) VALUES
 (1, 'ГД/1', 17, 1),
@@ -210,8 +176,6 @@ INSERT INTO subjects (id, name, assessment_type) VALUES
 (9, 'Биология', 'Зачёт'),
 (10, 'Физра', 'Зачёт');
 
--- Вместимость старых аудиторий неизвестна, поэтому оставлена NULL.
--- Её нужно заполнить в окне «Аудитории» перед добавлением новых занятий.
 INSERT INTO classrooms (id, number, capacity, room_type) VALUES
 (1, '101', NULL, 'Обычная'),
 (2, '102', NULL, 'Обычная'),
@@ -225,7 +189,6 @@ INSERT INTO classrooms (id, number, capacity, room_type) VALUES
 INSERT INTO absences (teacher_id, start_date, end_date, type, reason) VALUES
 (3, '2024-06-01', '2024-06-14', 'отпуск', 'Ежегодный оплачиваемый отпуск');
 
--- 90 минут = 2 академических часа. Отменённое занятие = 0 часов.
 INSERT INTO schedule
 (id, teacher_id, subject_id, group_id, auditorium_number, classroom_id,
  day_of_week, lesson_date, start_time, end_time, status, is_teacher_present,
@@ -245,14 +208,8 @@ INSERT INTO grades (schedule_id, student_name, grade_value) VALUES
 (3, 'Власова Дарья', 2),
 (3, 'Гусев Максим', 5);
 
--- Синхронизация последовательностей после явной вставки ID.
 SELECT setval(pg_get_serial_sequence('groups', 'id'), (SELECT MAX(id) FROM groups));
 SELECT setval(pg_get_serial_sequence('teachers', 'id'), (SELECT MAX(id) FROM teachers));
 SELECT setval(pg_get_serial_sequence('subjects', 'id'), (SELECT MAX(id) FROM subjects));
 SELECT setval(pg_get_serial_sequence('classrooms', 'id'), (SELECT MAX(id) FROM classrooms));
 SELECT setval(pg_get_serial_sequence('schedule', 'id'), (SELECT MAX(id) FROM schedule));
-
--- Контрольные запросы после создания:
--- SELECT * FROM classrooms ORDER BY number;
--- SELECT id, lesson_date, start_time, end_time, hours_count, status FROM schedule ORDER BY lesson_date, start_time;
--- SELECT * FROM group_subject_load ORDER BY academic_year, semester, group_id;

@@ -1,5 +1,5 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+﻿<Project Sdk="Microsoft.NET.Sdk">	
+	
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -7,6 +7,18 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Forms\CleanupForm.Designer.cs" />
+    <Compile Remove="Forms\ProcessForm.Designer.cs" />
+    <Compile Remove="Forms\SettingsForm.Designer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Remove="Forms\CleanupForm.resx" />
+    <EmbeddedResource Remove="Forms\ProcessForm.resx" />
+    <EmbeddedResource Remove="Forms\SettingsForm.resx" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.0" />

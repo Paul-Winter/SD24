@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -13,7 +14,7 @@ namespace PCResourceManager.Forms
         private UserSettings _settings;
         private readonly ListBox _protectedList = new() { Dock = DockStyle.Fill };
         private readonly Button _addFolderBtn = new() { Text = "Добавить папку", Height = 30 };
-        private readonly Button _removeFolderBtn = new() { Text = "Удалить из списка", Height = 30 };
+        private readonly Button _removeFolderBtn = new() { Text = "Удалить", Height = 30 };
         public SettingsForm(SettingsRepository repo, ProtectionService protection)
         {
             _repo = repo;
@@ -36,7 +37,7 @@ namespace PCResourceManager.Forms
             middlePanel.Controls.Add(rightButtons);
             middlePanel.Controls.Add(titleLabel);
             var bottomPanel = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 60, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10) };
-            var saveBtn = new Button { Text = "Сохранить", Width = 120, Height = 35, BackColor = Color.LightGreen, DialogResult = DialogResult.None };
+            var saveBtn = new Button { Text = "Сохранить", Width = 150, Height = 35, BackColor = Color.LightGreen };
             var cancelBtn = new Button { Text = "Отмена", Width = 100, Height = 35, DialogResult = DialogResult.Cancel };
             bottomPanel.Controls.Add(saveBtn);
             bottomPanel.Controls.Add(cancelBtn);
