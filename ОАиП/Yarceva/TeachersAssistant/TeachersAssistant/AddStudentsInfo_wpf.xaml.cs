@@ -64,6 +64,107 @@ namespace TeachersAssistant
             {
                 TxtFullName.Text = selected.FullName;
                 TxtGroup.Text = selected.StudentsGroup;
+
+                // Загружаем просрочки этого студента
+                LoadOverdueHW(selected.Id);
+            }
+            else
+            {
+                // Если ничего не выбрано - очищаем таблицу
+                OverdueDataGrid.ItemsSource = null;
+            }
+        }
+
+        // Загрузка просрочек из БД
+        private void LoadOverdueHW(int studentId)
+        {
+            List<OverdueItem> list = new List<OverdueItem>();
+            using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+            {
+                conn.Open();
+                // ВНИМАНИЕ: тут я предполагаю, что ты добавила колонку mark в overdue_hw
+                // Если её нет, замени mark на 1 в SELECT, а в классе удали сеттер Mark
+                using (var cmd = new NpgsqlCommand("SELECT id, subject, overdue_date, mark, retake FROM overdue_hw WHERE student_id = @id", conn))
+                {
+                    cmd.Parameters.AddWithValue("id", studentId);
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            list.Add(new OverdueItem
+                            {
+                                Id = reader.GetInt32(0),
+                                Subject = reader.GetString(1),
+                                Date = reader.GetDateTime(2),
+                                Mark = reader.GetInt32(3), // Если колонки нет, поставь 1
+                                Retake = reader.GetBoolean(4)
+                            });
+                        }
+                    }
+                }
+            }
+            OverdueDataGrid.ItemsSource = list;
+        }
+
+        // Сдача просроченного ДЗ
+        private void BtnSubmitHW_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is OverdueItem item)
+            {
+                if (!item.Retake)
+                {
+                    MessageBox.Show("Это задание уже сдано или пересдача запрещена.", "Отказ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                string input = Microsoft.VisualBasic.Interaction.InputBox("Введите новую оценку (1-12):", "Сдача ДЗ", "5");
+
+                if (int.TryParse(input, out int newMark) && newMark >= 1 && newMark <= 12)
+                {
+                    var selectedStudent = (StudentComboItem)CmbEditStudent.SelectedItem;
+
+                    using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                    {
+                        conn.Open();
+
+                        // 1. Обновляем саму просрочку (ставим новую оценку и запрещаем пересдачу)
+                        string query = "UPDATE overdue_hw SET mark = @mark, retake = false WHERE id = @id";
+                        using (var cmd = new NpgsqlCommand(query, conn))
+                        {
+                            cmd.Parameters.AddWithValue("mark", newMark);
+                            cmd.Parameters.AddWithValue("id", item.Id);
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        // 2. Уменьшаем счетчик просрочек у студента на 1
+                        string updateCounter = "UPDATE students SET overdue_hw_count = GREATEST(overdue_hw_count - 1, 0) WHERE id = @studentId";
+                        using (var cmdCount = new NpgsqlCommand(updateCounter, conn))
+                        {
+                            cmdCount.Parameters.AddWithValue("studentId", selectedStudent.Id);
+                            cmdCount.ExecuteNonQuery();
+                        }
+
+                        // 3. ВАЖНО: Добавляем оценку в общую таблицу оценок за ДЗ (чтобы пошел средний балл)
+                        string insertMarkQuery = "INSERT INTO hw_marks (student_id, subject, mark_date, mark, overdue) VALUES (@id, @subj, @date, @mark, TRUE)";
+                        using (var cmdMark = new NpgsqlCommand(insertMarkQuery, conn))
+                        {
+                            cmdMark.Parameters.AddWithValue("id", selectedStudent.Id);
+                            cmdMark.Parameters.AddWithValue("subj", item.Subject);
+                            cmdMark.Parameters.AddWithValue("date", DateTime.Now.Date); // Дата сдачи - сегодня
+                            cmdMark.Parameters.AddWithValue("mark", newMark);
+                            cmdMark.ExecuteNonQuery();
+                        }
+                    }
+
+                    MessageBox.Show("ДЗ успешно сдано! Оценка внесена в журнал, счетчик обновлен.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                    // Перезагружаем таблицу просрочек
+                    LoadOverdueHW(selectedStudent.Id);
+                }
+                else
+                {
+                    MessageBox.Show("Некорректная оценка. Введите число от 1 до 12.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
         }
 
@@ -121,16 +222,25 @@ namespace TeachersAssistant
             if (CmbRecordType.SelectedItem is ComboBoxItem item)
             {
                 string tag = item.Tag.ToString();
+
+                // Сначала всегда разблокируем поле по умолчанию
+                TxtValue.IsEnabled = true;
+                TxtValue.Text = "";
+
                 if (tag == "CW" || tag == "HW")
                     LblValue.Text = "Оценка (1-12):";
                 else if (tag == "NA")
-                    LblValue.Text = "Кол-во попыток пересдачи:";
+                    LblValue.Text = "Кол-во неуд. пересдач (0-3):";
                 else if (tag == "Overdue")
-                    LblValue.Text = "Требует пересдачи? (1 - Да, 0 - Нет):";
-                else
                 {
-                    LblValue.Text = "Оставьте пустым (опоздание):";
+                    LblValue.Text = "Оценка добавленна автоматически";
                     TxtValue.Text = "";
+                    TxtValue.IsEnabled = false; // Запрещаем менять
+                }
+                else if (tag == "Late")
+                {
+                    LblValue.Text = "Оставьте пустым:";
+                    TxtValue.IsEnabled = false;
                 }
             }
         }
@@ -138,24 +248,14 @@ namespace TeachersAssistant
         // ДОБАВЛЕНИЕ ЗАПИСИ (оценка, просрочка, неаттестация, опоздание)
         private void BtnAddRecord_Click(object sender, RoutedEventArgs e)
         {
-            if (CmbTargetStudent.SelectedItem == null)
+            if (CmbTargetStudent.SelectedItem == null || CmbRecordType.SelectedItem == null)
             {
-                MessageBox.Show("Выберите студента!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("Выберите студента и тип записи!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            if (CmbRecordType.SelectedItem == null)
+            if (string.IsNullOrWhiteSpace(TxtSubject.Text) || DpDate.SelectedDate == null)
             {
-                MessageBox.Show("Выберите тип записи!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (string.IsNullOrWhiteSpace(TxtSubject.Text))
-            {
-                MessageBox.Show("Введите предмет!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            if (DpDate.SelectedDate == null)
-            {
-                MessageBox.Show("Выберите дату!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("Введите предмет и дату!", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -164,9 +264,8 @@ namespace TeachersAssistant
             string subject = TxtSubject.Text;
             DateTime date = DpDate.SelectedDate.Value;
 
-            // Парсим значение (если нужно)
             int value = 0;
-            if (recordType != "Late")
+            if (recordType == "CW" || recordType == "HW" || recordType == "NA")
             {
                 if (!int.TryParse(TxtValue.Text, out value))
                 {
@@ -181,30 +280,29 @@ namespace TeachersAssistant
                 string query = "";
                 string updateCounterQuery = "";
 
-                // Выбираем запрос в зависимости от типа
                 switch (recordType)
                 {
-                    case "CW": // Оценка за пару
+                    case "CW":
                         query = "INSERT INTO cw_marks (student_id, subject, mark_date, mark) VALUES (@id, @subj, @date, @mark)";
                         break;
-                    case "HW": // Оценка за ДЗ
+                    case "HW":
                         query = "INSERT INTO hw_marks (student_id, subject, mark_date, mark, overdue) VALUES (@id, @subj, @date, @mark, FALSE)";
                         break;
-                    case "Overdue": // Просрочка
-                        query = "INSERT INTO overdue_hw (student_id, subject, overdue_date, retake) VALUES (@id, @subj, @date, @retake)";
+                    case "Overdue":
+                        // ВСЕГДА ставим оценку 1 и retake = true (по умолчанию)
+                        query = "INSERT INTO overdue_hw (student_id, subject, overdue_date, mark, retake) VALUES (@id, @subj, @date, 1, true)";
                         updateCounterQuery = "UPDATE students SET overdue_hw_count = overdue_hw_count + 1 WHERE id = @id";
                         break;
-                    case "NA": // Неаттестация
+                    case "NA":
                         query = "INSERT INTO non_attestation (student_id, subject, na_date, retake_count) VALUES (@id, @subj, @date, @retake)";
                         updateCounterQuery = "UPDATE students SET non_attestation_count = non_attestation_count + 1 WHERE id = @id";
                         break;
-                    case "Late": // Опоздание
+                    case "Late":
                         query = "INSERT INTO lateness (student_id, subject, lateness_date) VALUES (@id, @subj, @date)";
                         updateCounterQuery = "UPDATE students SET lateness_count = lateness_count + 1 WHERE id = @id";
                         break;
                 }
 
-                // Выполняем добавление записи
                 using (var cmd = new NpgsqlCommand(query, conn))
                 {
                     cmd.Parameters.AddWithValue("id", student.Id);
@@ -213,15 +311,12 @@ namespace TeachersAssistant
 
                     if (recordType == "CW" || recordType == "HW")
                         cmd.Parameters.AddWithValue("mark", value);
-                    else if (recordType == "Overdue")
-                        cmd.Parameters.AddWithValue("retake", value == 1); // true, если 1
                     else if (recordType == "NA")
                         cmd.Parameters.AddWithValue("retake", value);
 
                     cmd.ExecuteNonQuery();
                 }
 
-                // Обновляем счетчик в таблице students (если нужно)
                 if (!string.IsNullOrEmpty(updateCounterQuery))
                 {
                     using (var cmdUpdate = new NpgsqlCommand(updateCounterQuery, conn))
@@ -234,7 +329,6 @@ namespace TeachersAssistant
 
             MessageBox.Show("Запись успешно добавлена!", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
 
-            // Очищаем поля после добавления
             TxtSubject.Text = "";
             TxtValue.Text = "";
             DpDate.SelectedDate = null;

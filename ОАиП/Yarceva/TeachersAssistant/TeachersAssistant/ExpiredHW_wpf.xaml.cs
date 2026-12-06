@@ -130,6 +130,8 @@ namespace TeachersAssistant
         }
         public void ListFill()
         {
+            if (StudentsDataGrid == null) return;
+
             List<Students> studentsList = new List<Students>();
             List<string> selectedGroups = groupsList.Where(g => g.IsChecked).Select(g => g.GroupName).ToList();
 
@@ -142,7 +144,9 @@ namespace TeachersAssistant
             using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
             {
                 conn.Open();
-                string query = "SELECT * FROM students";
+
+                // Явно указываем колонки, чтобы не было путаницы с индексами
+                string query = "SELECT id, students_group, full_name, overdue_hw_count FROM students";
 
                 if (CbAllGroups.IsChecked == false && selectedGroups.Count > 0)
                 {
@@ -159,9 +163,10 @@ namespace TeachersAssistant
                     {
                         studentsList.Add(new Students
                         {
-                            FullName = reader.GetString(2),
-                            StudentsGroup = reader.GetString(1),
-                            OverdueHWCount = reader.GetInt32(3)
+                            Id = reader.GetInt32(0),               // id (число)
+                            StudentsGroup = reader.GetString(1),   // students_group (строка)
+                            FullName = reader.GetString(2),        // full_name (строка)
+                            OverdueHWCount = reader.GetInt32(3)    // overdue_hw_count (число)
                         });
                     }
                 }
@@ -236,7 +241,14 @@ namespace TeachersAssistant
             ListFill();
         }
 
-
+        private void BtnDetails_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is Students student)
+            {
+                StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "Overdue");
+                detailsWindow.ShowDialog();
+            }
+        }
 
         private void Na_ButtonClick(object sender, RoutedEventArgs e)
         {

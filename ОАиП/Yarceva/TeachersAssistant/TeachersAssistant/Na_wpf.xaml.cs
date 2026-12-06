@@ -37,6 +37,8 @@ namespace TeachersAssistant
 
         public void ListFill()
         {
+            if (StudentsDataGrid == null) return;
+
             List<Students> studentsList = new List<Students>();
             List<string> selectedGroups = groupsList.Where(g => g.IsChecked).Select(g => g.GroupName).ToList();
 
@@ -55,6 +57,7 @@ namespace TeachersAssistant
                     query += $" WHERE students_group IN ({inClause})";
                 }
                 query += " ORDER BY non_attestation_count DESC";
+
                 using (var cmd = new NpgsqlCommand(query, conn))
                 using (var reader = cmd.ExecuteReader())
                 {
@@ -62,6 +65,7 @@ namespace TeachersAssistant
                     {
                         studentsList.Add(new Students
                         {
+                            Id = reader.GetInt32(0), // <--- ДОБАВИЛИ ЧТЕНИЕ ID
                             FullName = reader.GetString(2),
                             StudentsGroup = reader.GetString(1),
                             NonAttestationCount = reader.GetInt32(4)
@@ -93,8 +97,15 @@ namespace TeachersAssistant
             }
             GroupsItemsControl.ItemsSource = groupsList;
         }
-
-
+        private void BtnDetails_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is Students student)
+            {
+                // Передаем ID, ФИО и тип "NA"
+                StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "NA");
+                detailsWindow.ShowDialog();
+            }
+        }
         private void ExpiredHW_ButtonClick(object sender, RoutedEventArgs e)
         {
             ExpiredHW_wpf expiredHW_wpf = new ExpiredHW_wpf();

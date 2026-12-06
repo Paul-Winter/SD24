@@ -225,7 +225,7 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="2*"/>
                             <DataGridTextColumn Header="Группа" Binding="{Binding StudentsGroup}" Width="1*"/>
-                            <DataGridTextColumn Header="Количество неатестаций" Binding="{Binding NonAttestationCount}" Width="1.5*">
+                            <DataGridTextColumn Header="Количество неаттестаций" Binding="{Binding NonAttestationCount}" Width="1.5*">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="#dc3545"/>
@@ -234,6 +234,18 @@
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
+
+                            <!-- ВОТ НОВАЯ КОЛОНКА С КНОПКОЙ -->
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Подробнее" Click="BtnDetails_Click" 
+                            Background="#E6F9F4" Foreground="#20c997" FontWeight="Bold"
+                            Padding="10,5" Margin="5" BorderThickness="0" Cursor="Hand"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
