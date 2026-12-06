@@ -192,8 +192,10 @@
                             <RadioButton x:Name="rbGrid" Content="Сеткой (Неделя)" FontSize="14" Checked="View_Changed" Margin="0,0,25,0"/>
 
                             <TextBlock Text="Группа:" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,5,0"/>
-                            <ComboBox x:Name="cmbGroupFilter" Width="180" FontSize="14" Padding="5" SelectionChanged="cmbGroupFilter_SelectionChanged">
-                            </ComboBox>
+                            <ComboBox x:Name="cmbGroupFilter" Width="150" FontSize="14" Padding="5" SelectionChanged="cmbGroupFilter_SelectionChanged" Margin="0,0,20,0"/>
+
+                            <TextBlock Text="Преподаватель:" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,5,0"/>
+                            <ComboBox x:Name="cmbTeacherFilter" Width="200" FontSize="14" Padding="5" SelectionChanged="cmbTeacherFilter_SelectionChanged"/>
                         </StackPanel>
 
                         <Border x:Name="pnlList" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
@@ -217,7 +219,6 @@
                                     <DataGridTextColumn Header="Дата" Binding="{Binding Дата, StringFormat='\{0:dd.MM.yyyy\}'}" Width="100"/>
                                     <DataGridTextColumn Header="Время" Binding="{Binding Время}" Width="120"/>
 
-                                    <!-- ВОЗВРАЩЕННАЯ КОЛОНКА ДЕЙСТВИЙ -->
                                     <DataGridTemplateColumn Header="Действия" Width="90">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>

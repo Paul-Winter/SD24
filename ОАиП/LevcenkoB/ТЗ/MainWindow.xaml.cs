@@ -14,38 +14,60 @@ namespace TeacherScheduleApp
         public MainWindow()
         {
             InitializeComponent();
-            LoadGroupsForFilter();
+            LoadFilters();
         }
 
-        private void LoadGroupsForFilter()
+        private void LoadFilters()
         {
             try
             {
                 using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                 {
                     conn.Open();
-                    string sql = "SELECT id, name FROM groups ORDER BY name;";
-                    NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
-                    DataTable dt = new DataTable();
-                    adapter.Fill(dt);
 
-                    DataRow allRow = dt.NewRow();
-                    allRow["id"] = 0;
-                    allRow["name"] = "Все группы";
-                    dt.Rows.InsertAt(allRow, 0);
+                    string sqlGroups = "SELECT id, name FROM groups ORDER BY name;";
+                    NpgsqlDataAdapter adapterG = new NpgsqlDataAdapter(sqlGroups, conn);
+                    DataTable dtG = new DataTable();
+                    adapterG.Fill(dtG);
 
-                    cmbGroupFilter.ItemsSource = dt.DefaultView;
+                    DataRow allGroupRow = dtG.NewRow();
+                    allGroupRow["id"] = 0;
+                    allGroupRow["name"] = "Все группы";
+                    dtG.Rows.InsertAt(allGroupRow, 0);
+
+                    cmbGroupFilter.ItemsSource = dtG.DefaultView;
                     cmbGroupFilter.DisplayMemberPath = "name";
                     cmbGroupFilter.SelectedValuePath = "id";
                     cmbGroupFilter.SelectedIndex = 0;
+
+                    string sqlTeachers = "SELECT id, full_name FROM teachers ORDER BY full_name;";
+                    NpgsqlDataAdapter adapterT = new NpgsqlDataAdapter(sqlTeachers, conn);
+                    DataTable dtT = new DataTable();
+                    adapterT.Fill(dtT);
+
+                    DataRow allTeacherRow = dtT.NewRow();
+                    allTeacherRow["id"] = 0;
+                    allTeacherRow["full_name"] = "Все преподаватели";
+                    dtT.Rows.InsertAt(allTeacherRow, 0);
+
+                    cmbTeacherFilter.ItemsSource = dtT.DefaultView;
+                    cmbTeacherFilter.DisplayMemberPath = "full_name";
+                    cmbTeacherFilter.SelectedValuePath = "id";
+                    cmbTeacherFilter.SelectedIndex = 0;
                 }
             }
-            catch (Exception ex) { MessageBox.Show("Ошибка загрузки групп: " + ex.Message); }
+            catch (Exception ex) { MessageBox.Show("Ошибка загрузки фильтров: " + ex.Message); }
         }
 
         private void cmbGroupFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (cmbGroupFilter.SelectedValue == null) return;
+            LoadData();
+        }
+
+        private void cmbTeacherFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (cmbTeacherFilter.SelectedValue == null) return;
             LoadData();
         }
 
@@ -80,9 +102,12 @@ namespace TeacherScheduleApp
                 {
                     conn.Open();
 
-                    int groupId = Convert.ToInt32(cmbGroupFilter.SelectedValue);
-                    string whereClause = "";
-                    if (groupId > 0) whereClause = " WHERE s.group_id = " + groupId;
+                    int groupId = cmbGroupFilter.SelectedValue != null ? Convert.ToInt32(cmbGroupFilter.SelectedValue) : 0;
+                    int teacherId = cmbTeacherFilter.SelectedValue != null ? Convert.ToInt32(cmbTeacherFilter.SelectedValue) : 0;
+
+                    string whereClause = " WHERE 1=1 ";
+                    if (groupId > 0) whereClause += " AND s.group_id = " + groupId;
+                    if (teacherId > 0) whereClause += " AND s.teacher_id = " + teacherId;
 
                     string sql = $@"
                         SELECT 
@@ -217,7 +242,34 @@ namespace TeacherScheduleApp
             }
         }
 
-        // --- ВОЗВРАЩЕННЫЕ МЕТОДЫ ДЛЯ КНОПОК В СТРОКАХ ---
+        private void LoadAssessments()
+        {
+            try
+            {
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    string sql = @"
+                        SELECT 
+                            s.lesson_date AS ""Дата"",
+                            g.name AS ""Группа"",
+                            sub.name AS ""Дисциплина"",
+                            sub.assessment_type AS ""Тип""
+                        FROM schedule s
+                        JOIN groups g ON s.group_id = g.id
+                        JOIN subjects sub ON s.subject_id = sub.id
+                        WHERE sub.assessment_type IN ('Зачёт', 'Экзамен')
+                        ORDER BY s.lesson_date;";
+
+                    NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
+                    DataTable dt = new DataTable();
+                    adapter.Fill(dt);
+                    AssessmentsDataGrid.ItemsSource = dt.DefaultView;
+                }
+            }
+            catch (Exception ex) { MessageBox.Show("Ошибка при загрузке зачётов: " + ex.Message); }
+        }
+
         private void btnRowDone_Click(object sender, RoutedEventArgs e)
         {
             Button btn = sender as Button;
@@ -255,34 +307,6 @@ namespace TeacherScheduleApp
                 LoadData();
             }
             catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
-        }
-
-        private void LoadAssessments()
-        {
-            try
-            {
-                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
-                {
-                    conn.Open();
-                    string sql = @"
-                        SELECT 
-                            s.lesson_date AS ""Дата"",
-                            g.name AS ""Группа"",
-                            sub.name AS ""Дисциплина"",
-                            sub.assessment_type AS ""Тип""
-                        FROM schedule s
-                        JOIN groups g ON s.group_id = g.id
-                        JOIN subjects sub ON s.subject_id = sub.id
-                        WHERE sub.assessment_type IN ('Зачёт', 'Экзамен')
-                        ORDER BY s.lesson_date;";
-
-                    NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
-                    DataTable dt = new DataTable();
-                    adapter.Fill(dt);
-                    AssessmentsDataGrid.ItemsSource = dt.DefaultView;
-                }
-            }
-            catch (Exception ex) { MessageBox.Show("Ошибка при загрузке зачётов: " + ex.Message); }
         }
 
         private void btnLoadWorkload_Click(object sender, RoutedEventArgs e)
