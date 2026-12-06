@@ -196,22 +196,6 @@
 
                             <TextBlock Text="Преподаватель:" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#4B5563" Margin="0,0,5,0"/>
                             <ComboBox x:Name="cmbTeacherFilter" Width="200" FontSize="14" Padding="5" SelectionChanged="cmbTeacherFilter_SelectionChanged"/>
-                            <StackPanel Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
-                                <Button Content="◀" Width="32" Height="30" Margin="0,0,5,0"
-                                        Click="btnPreviousWeek_Click" ToolTip="Предыдущая неделя"/>
-                                <Button Content="Текущая неделя" Height="30" Padding="8,3"
-                                        Click="btnCurrentWeek_Click"/>
-                                <Button Content="▶" Width="32" Height="30" Margin="5,0,5,0"
-                                        Click="btnNextWeek_Click" ToolTip="Следующая неделя"/>
-                                <TextBlock Text="Дата:" VerticalAlignment="Center"
-                                           Margin="12,0,5,0" Foreground="#4B5563"/>
-                                <DatePicker x:Name="dpWeekDate" Width="125" Height="30"
-                                            SelectedDateChanged="dpWeekDate_SelectedDateChanged"
-                                            ToolTip="Выберите любую дату, чтобы открыть неделю с этой датой"/>
-                                <TextBlock x:Name="WeekRangeText" VerticalAlignment="Center"
-                                           FontWeight="SemiBold" Foreground="#4B5563"
-                                           Margin="8,0,0,0"/>
-                            </StackPanel>
                         </StackPanel>
 
                         <Border x:Name="pnlList" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
