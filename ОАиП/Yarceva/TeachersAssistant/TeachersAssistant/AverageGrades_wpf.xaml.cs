@@ -67,24 +67,26 @@ namespace TeachersAssistant
             {
                 conn.Open();
 
+                // ОБРАТИ ВНИМАНИЕ: добавили s.id в самый верх
                 string query = @"
-                    SELECT 
-                        s.full_name, 
-                        s.students_group, 
-                        COALESCE(ROUND(hw.avg_hw, 1), 0) AS avg_hw,
-                        COALESCE(ROUND(cw.avg_cw, 1), 0) AS avg_cw
-                    FROM students s
-                    LEFT JOIN (
-                        SELECT student_id, AVG(mark) as avg_hw 
-                        FROM hw_marks 
-                        GROUP BY student_id
-                    ) hw ON s.id = hw.student_id
-                    LEFT JOIN (
-                        SELECT student_id, AVG(mark) as avg_cw 
-                        FROM cw_marks 
-                        GROUP BY student_id
-                    ) cw ON s.id = cw.student_id
-                    WHERE 1=1";
+            SELECT 
+                s.id, 
+                s.full_name, 
+                s.students_group, 
+                COALESCE(ROUND(hw.avg_hw, 1), 0) AS avg_hw,
+                COALESCE(ROUND(cw.avg_cw, 1), 0) AS avg_cw
+            FROM students s
+            LEFT JOIN (
+                SELECT student_id, AVG(mark) as avg_hw 
+                FROM hw_marks 
+                GROUP BY student_id
+            ) hw ON s.id = hw.student_id
+            LEFT JOIN (
+                SELECT student_id, AVG(mark) as avg_cw 
+                FROM cw_marks 
+                GROUP BY student_id
+            ) cw ON s.id = cw.student_id
+            WHERE 1=1";
 
                 if (CbAllGroups.IsChecked == false && selectedGroups.Count > 0)
                 {
@@ -99,12 +101,14 @@ namespace TeachersAssistant
                 {
                     while (reader.Read())
                     {
+                        // Проверь эти индексы! Если база выдает ошибку, значит колонки в базе идут не по порядку.
                         studentsList.Add(new Students
                         {
-                            FullName = reader.GetString(0),
-                            StudentsGroup = reader.GetString(1),
-                            AverageHWMarks = reader.GetDouble(2),
-                            AverageCWMarks = reader.GetDouble(3)
+                            Id = reader.GetInt32(0),
+                            FullName = reader.GetString(1),
+                            StudentsGroup = reader.GetString(2),
+                            AverageHWMarks = reader.GetDouble(3),
+                            AverageCWMarks = reader.GetDouble(4)
                         });
                     }
                 }
@@ -155,6 +159,16 @@ namespace TeachersAssistant
                 isUpdating = false;
             }
             ListFill();
+        }
+
+        private void BtnDetails_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is Students student)
+            {
+                // Передаем тип "Marks" (Оценки)
+                StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "Marks");
+                detailsWindow.ShowDialog();
+            }
         }
 
         // Переключение по меню

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -21,6 +21,7 @@ namespace PCResourceManager.Forms
         private CancellationTokenSource? _cts;
         private readonly TextBox _pathBox = new() { Width = 300, Text = @"C:\Users" };
         private readonly Button _scanBtn = new() { Text = "Сканировать", Width = 100 };
+        private readonly Button _refreshBtn = new() { Text = "Обновить", Width = 80 };
         private readonly Button _cancelBtn = new() { Text = "Отмена", Width = 80, Enabled = false };
         private readonly Button _cleanupBtn = new() { Text = "Перейти к очистке", Width = 150, Enabled = false };
         private readonly Button _topFoldersBtn = new() { Text = "Топ папок", Width = 100, Enabled = false };
@@ -37,6 +38,8 @@ namespace PCResourceManager.Forms
             _scanner = scanner;
             _protection = protection;
             _cleanupService = cleanupService;
+            this.Font = new Font("Segoe UI", 10F, FontStyle.Regular);
+            this.AutoScaleMode = AutoScaleMode.Font;
             Text = "Анализ дискового пространства";
             Width = 1100; Height = 700;
             StartPosition = FormStartPosition.CenterParent;
@@ -57,6 +60,7 @@ namespace PCResourceManager.Forms
             top.Controls.Add(_cleanupBtn);
             top.Controls.Add(_topFoldersBtn);
             _splitContainer.SplitterDistance = 350;
+            _splitContainer.SplitterWidth = 5;
             _splitContainer.Panel1.Controls.Add(_treeView);
             _splitContainer.Panel2.Controls.Add(_list);
             _treeView.HideSelection = false;
@@ -70,6 +74,15 @@ namespace PCResourceManager.Forms
             Controls.Add(_progress);
             Controls.Add(top);
             _scanBtn.Click += async (_, _) => await RunScan();
+            top.Controls.Add(_refreshBtn);
+            _refreshBtn.Click += async (_, _) => await RunScan();
+            _refreshBtn.Click += (_, _) =>
+            {
+                if (_lastResult != null)
+                {
+                    RenderFiles();
+                }
+            };
             _cancelBtn.Click += (_, _) => _cts?.Cancel();
             _searchBox.TextChanged += (_, _) => RenderFiles();
             _filterBox.SelectedIndexChanged += (_, _) => RenderFiles();
@@ -78,6 +91,14 @@ namespace PCResourceManager.Forms
             _cleanupBtn.Click += (_, _) => OpenCleanup();
             _topFoldersBtn.Click += (_, _) => ShowTopFolders();
             _treeView.AfterSelect += (_, _) => RenderFiles();
+            this.Shown += (_, _) =>
+            {
+                try
+                {
+                    _splitContainer.SplitterDistance = 300;
+                }
+                catch { }
+            };
             BuildContextMenu();
         }
         private void BuildContextMenu()
@@ -92,9 +113,16 @@ namespace PCResourceManager.Forms
             protectItem.Click += (_, _) => ProtectSelected();
             var unprotectItem = new ToolStripMenuItem("Снять защиту");
             unprotectItem.Click += (_, _) => UnprotectSelected();
+            var copyPathItem = new ToolStripMenuItem("Копировать путь к файлу");
+            copyPathItem.Click += (_, _) => CopySelectedPath();
+            var openFolderItem = new ToolStripMenuItem("Открыть расположение файла");
+            openFolderItem.Click += (_, _) => OpenFileLocation();
             _contextMenu.Items.AddRange(new ToolStripItem[] {
                 deleteItem, doNotDeleteItem, reviewItem,
-                new ToolStripSeparator(), protectItem, unprotectItem
+                new ToolStripSeparator(),
+                protectItem, unprotectItem,
+                new ToolStripSeparator(),
+                copyPathItem, openFolderItem
             });
         }
         private async Task RunScan()
@@ -269,6 +297,37 @@ namespace PCResourceManager.Forms
                     file.Category = FileCategory.NeedsReview;
                     item.SubItems[3].Text = "На проверку";
                     ApplyRowColor(item, file);
+                }
+            }
+        }
+        private void CopySelectedPath()
+        {
+            if (_list.SelectedItems.Count == 0) return;
+            var paths = _list.SelectedItems
+                .Cast<ListViewItem>()
+                .Where(i => i.Tag is FileInfoModel)
+                .Select(i => ((FileInfoModel)i.Tag).FullPath)
+                .ToList();
+
+            if (paths.Count > 0)
+            {
+                Clipboard.SetText(string.Join(Environment.NewLine, paths));
+                _summary.Text = "Путь скопирован в буфер обмена!";
+            }
+        }
+        private void OpenFileLocation()
+        {
+            if (_list.SelectedItems.Count == 0) return;
+            if (_list.SelectedItems[0].Tag is FileInfoModel file)
+            {
+                try
+                {
+                    string args = $"/select,\"{file.FullPath}\"";
+                    System.Diagnostics.Process.Start("explorer.exe", args);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Не удалось открыть папку: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }

@@ -239,6 +239,16 @@
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
                             <!-- И закрываем этот! -->
+                            <!-- В конец DataGrid.Columns -->
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Подробнее" Click="BtnDetails_Click" 
+                    Background="#E6F9F4" Foreground="#20c997" FontWeight="Bold"
+                    Padding="10,5" Margin="5" BorderThickness="0" Cursor="Hand"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
 
                         </DataGrid.Columns>
                     </DataGrid>

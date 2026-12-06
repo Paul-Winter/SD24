@@ -67,6 +67,7 @@ namespace TeachersAssistant
                     {
                         studentsList.Add(new Students
                         {
+                            Id = reader.GetInt32(0),
                             FullName = reader.GetString(2),
                             StudentsGroup = reader.GetString(1),
                             LatenessCount = reader.GetInt32(5)
@@ -99,6 +100,15 @@ namespace TeachersAssistant
                 }
             }
             GroupsItemsControl.ItemsSource = groupsList;
+        }
+        private void BtnDetails_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is Students student)
+            {
+                // Передаем ID, ФИО и тип "Lateness" (Опоздания)
+                StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "Lateness");
+                detailsWindow.ShowDialog();
+            }
         }
 
         private void ExpiredHW_ButtonClick(object sender, RoutedEventArgs e)

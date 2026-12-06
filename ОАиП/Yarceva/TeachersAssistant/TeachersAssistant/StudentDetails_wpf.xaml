@@ -1,0 +1,123 @@
+﻿<Window x:Class="TeachersAssistant.StudentDetails_wpf"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Подробная информация" Height="550" Width="850"
+        WindowStartupLocation="CenterScreen" 
+        Background="#F8F9FA"
+        FontFamily="Segoe UI, Arial, sans-serif">
+
+    <Window.Resources>
+        <!-- Карточка (как в главном меню) -->
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="Black" Opacity="0.08" BlurRadius="15" ShadowDepth="2"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Стиль для таблицы -->
+        <Style x:Key="ModernDataGrid" TargetType="DataGrid">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#EEEEEE"/>
+            <Setter Property="RowHeight" Value="45"/>
+            <Setter Property="ColumnHeaderHeight" Value="45"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="AlternatingRowBackground" Value="#F9FBF9"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+        </Style>
+
+        <!-- Стиль для заголовков таблицы -->
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#888888"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="10,0,10,0"/>
+            <Setter Property="BorderThickness" Value="0,0,0,2"/>
+            <Setter Property="BorderBrush" Value="#20c997"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="70"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Шапка окна -->
+        <Border Grid.Row="0" Background="#20c997">
+            <TextBlock x:Name="TxtHeader" Text="Загрузка..." 
+                       FontSize="22" FontWeight="Bold" Foreground="White" 
+                       VerticalAlignment="Center" Margin="20,0,0,0"/>
+        </Border>
+
+        <!-- Контент -->
+        <Grid Grid.Row="1" Margin="20">
+            <Border Style="{StaticResource CardStyle}">
+                <DataGrid x:Name="DetailsDataGrid" Style="{StaticResource ModernDataGrid}">
+                    <DataGrid.Columns>
+                        <!-- Предмет -->
+                        <DataGridTextColumn Header="Предмет" Binding="{Binding Subject}" Width="2*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="#333333"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Дата (БЕЗ ВРЕМЕНИ!) -->
+                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" Width="1*">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#666666"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Дополнительно (с умной покраской) -->
+                        <DataGridTemplateColumn Header="Информация" Width="2*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding ExtraInfo}" VerticalAlignment="Center" FontWeight="Bold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <!-- По умолчанию серый -->
+                                                <Setter Property="Foreground" Value="#555555"/>
+                                                <Style.Triggers>
+                                                    <!-- Если написано "Сдано" - зеленый -->
+                                                    <DataTrigger Binding="{Binding ExtraInfo}" Value="Сдано">
+                                                        <Setter Property="Foreground" Value="#20c997"/>
+                                                    </DataTrigger>
+                                                    <!-- Если "Ждет пересдачи" - красный -->
+                                                    <DataTrigger Binding="{Binding ExtraInfo}" Value="Ждет пересдачи">
+                                                        <Setter Property="Foreground" Value="#dc3545"/>
+                                                    </DataTrigger>
+                                                    <!-- Если это Неаттестация (Пересдач: X) - оранжевый -->
+                                                    <DataTrigger Binding="{Binding ExtraInfo, Converter={x:Null}}" Value="Пересдач: 3">
+                                                        <Setter Property="Foreground" Value="#f39c12"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

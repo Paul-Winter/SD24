@@ -27,7 +27,19 @@ namespace PCResourceManager.Forms
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.WhiteSmoke;
             _timer.Tick += (_, _) => RefreshDisks();
+            FormClosed += (_, _) =>
+            {
+                _timer.Stop();
+                _protection.UnlockAll();
+            };
             var buttonPanel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(10) };
+            BackColor = Color.WhiteSmoke;
+            _openDiskBtn.BackColor = Color.LightSkyBlue;
+            _openDiskBtn.FlatStyle = FlatStyle.Flat;
+            _openDiskBtn.FlatAppearance.BorderSize = 0;
+            _openSettingsBtn.BackColor = Color.Gainsboro;
+            _openSettingsBtn.FlatStyle = FlatStyle.Flat;
+            _openSettingsBtn.FlatAppearance.BorderSize = 0;
             _openDiskBtn.BackColor = Color.LightSteelBlue;
             _openSettingsBtn.BackColor = Color.LightSteelBlue;
             buttonPanel.Controls.Add(_openDiskBtn);
@@ -89,6 +101,7 @@ namespace PCResourceManager.Forms
         {
             var diskForm = new DiskForm(_scanner, _protection, _cleanup);
             diskForm.ShowDialog(this);
+            RefreshDisks();
         }
         private void OpenSettingsForm()
         {

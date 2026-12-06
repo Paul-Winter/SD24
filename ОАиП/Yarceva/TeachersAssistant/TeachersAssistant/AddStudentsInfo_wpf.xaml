@@ -121,6 +121,21 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="ModernDataGrid" TargetType="DataGrid">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#EEEEEE"/>
+            <Setter Property="RowHeight" Value="45"/>
+            <Setter Property="ColumnHeaderHeight" Value="45"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="AlternatingRowBackground" Value="#F9FBF9"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -175,22 +190,53 @@
                     <ColumnDefinition Width="1.5*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- ЛЕВАЯ КАРТОЧКА: ДОБАВЛЕНИЕ / РЕДАКТИРОВАНИЕ СТУДЕНТА -->
+                <!-- ЛЕВАЯ КАРТОЧКА: ДОБАВЛЕНИЕ / РЕДАКТИРОВАНИЕ СТУДЕНТА И ПРОСРОЧЕК -->
                 <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="20">
-                    <StackPanel>
-                        <TextBlock Text="Студент" FontSize="20" FontWeight="Bold" Foreground="#333" Margin="0,0,0,20"/>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                        <TextBlock Text="Выберите для редактирования:ㅤㅤㅤㅤㅤㅤㅤㅤㅤ" FontSize="12" Foreground="#888" Margin="0,0,0,5"/>
-                        <ComboBox x:Name="CmbEditStudent" Style="{StaticResource ModernComboBox}" SelectionChanged="CmbEditStudent_SelectionChanged" DisplayMemberPath="FullName"/>
+                        <StackPanel Grid.Row="0">
+                            <TextBlock Text="Студент" FontSize="20" FontWeight="Bold" Foreground="#333" Margin="0,0,0,15"/>
 
-                        <TextBlock Text="ФИО студента:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
-                        <TextBox x:Name="TxtFullName" Style="{StaticResource ModernTextBox}"/>
+                            <TextBlock Text="Выберите для редактирования или оставьте пустым:" FontSize="12" Foreground="#888" Margin="0,0,0,5"/>
+                            <ComboBox x:Name="CmbEditStudent" Style="{StaticResource ModernComboBox}" SelectionChanged="CmbEditStudent_SelectionChanged" DisplayMemberPath="FullName"/>
 
-                        <TextBlock Text="Группа:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
-                        <TextBox x:Name="TxtGroup" Style="{StaticResource ModernTextBox}"/>
+                            <TextBlock Text="ФИО студента:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
+                            <TextBox x:Name="TxtFullName" Style="{StaticResource ModernTextBox}"/>
 
-                        <Button x:Name="BtnSaveStudent" Content="Сохранить студента" Style="{StaticResource PrimaryButton}" Click="BtnSaveStudent_Click" Margin="0,10,0,0"/>
-                    </StackPanel>
+                            <TextBlock Text="Группа:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
+                            <TextBox x:Name="TxtGroup" Style="{StaticResource ModernTextBox}"/>
+
+                            <Button x:Name="BtnSaveStudent" Content="Сохранить студента" Style="{StaticResource PrimaryButton}" Click="BtnSaveStudent_Click" Margin="0,5,0,15"/>
+
+                            <Border Height="1" Background="#EEEEEE" Margin="0,0,0,15"/>
+
+                            <TextBlock Text="Просроченные задания:" FontSize="16" FontWeight="Bold" Foreground="#333" Margin="0,0,0,10"/>
+                        </StackPanel>
+
+                        <!-- Таблица просрочек выбранного студента -->
+                        <DataGrid x:Name="OverdueDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Предмет" Binding="{Binding Subject}" Width="*"/>
+                                <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" Width="Auto"/>
+                                <DataGridTextColumn Header="Оценка" Binding="{Binding Mark}" Width="Auto"/>
+                                <!-- Проверяем, можно ли пересдать -->
+                                <DataGridTemplateColumn Header="Действие" Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Сдать ДЗ" Click="BtnSubmitHW_Click" 
+                                    IsEnabled="{Binding Retake}" 
+                                    Background="#20c997" Foreground="White" 
+                                    Padding="5,2" Margin="2" BorderThickness="0" Cursor="Hand"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
                 </Border>
 
                 <!-- ПРАВАЯ КАРТОЧКА: ДОБАВЛЕНИЕ ЗАПИСЕЙ -->
@@ -231,7 +277,7 @@
                         </Grid>
 
                         <!-- Значение (Оценка / Кол-во пересдач) -->
-                        <TextBlock x:Name="LblValue" Text="Оценка (1-12) или Кол-во:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
+                        <TextBlock x:Name="LblValue" Text=" " FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
                         <TextBox x:Name="TxtValue" Style="{StaticResource ModernTextBox}"/>
 
                         <Button x:Name="BtnAddRecord" Content="Добавить запись" Style="{StaticResource PrimaryButton}" Click="BtnAddRecord_Click" Margin="0,10,0,0"/>
