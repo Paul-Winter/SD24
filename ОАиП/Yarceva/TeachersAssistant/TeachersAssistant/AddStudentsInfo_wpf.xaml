@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TeachersAssistant"
+        Title="Teaccher Assistant"
         mc:Ignorable="d"
         WindowState="Maximized"
         MinWidth="1024" MinHeight="768"
@@ -84,12 +85,96 @@
 
         <!-- Стиль для ComboBox -->
         <Style x:Key="ModernComboBox" TargetType="ComboBox">
+            <!-- Ваши настройки -->
             <Setter Property="Background" Value="#F8F9FA"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#DDDDDD"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Margin" Value="0,0,0,15"/>
+
+            <!-- Обязательные дополнения для красоты -->
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#333333"/>
+
+            <!-- Шаблон, который заставляет всё это работать -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="border" 
+                            Background="{TemplateBinding Background}" 
+                            BorderBrush="{TemplateBinding BorderBrush}" 
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="30"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <ContentPresenter x:Name="contentSite"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="{TemplateBinding Padding}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              HorizontalAlignment="Left" />
+
+                                    <ToggleButton x:Name="ToggleButton" 
+                                          Grid.Column="1"
+                                          Focusable="False" 
+                                          ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border Background="Transparent">
+                                                    <Path Data="M 0 0 L 4 4 L 8 0 Z" 
+                                                  Fill="#666666" 
+                                                  HorizontalAlignment="Center" 
+                                                  VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </Grid>
+                            </Border>
+
+                            <Popup x:Name="Popup" 
+                           Placement="Bottom" 
+                           IsOpen="{TemplateBinding IsDropDownOpen}" 
+                           AllowsTransparency="True" 
+                           Focusable="False" 
+                           PopupAnimation="Slide">
+                                <Border x:Name="DropDownBorder"
+                                Background="White" 
+                                BorderBrush="#DDDDDD" 
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                MinWidth="{Binding ActualWidth, ElementName=border}"
+                                MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                    <ScrollViewer SnapsToDevicePixels="True">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#BBBBBB"/>
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#0078D7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="border" Property="Background" Value="#EEEEEE"/>
+                                <Setter Property="Foreground" Value="#999999"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- Стиль для DatePicker -->
@@ -201,7 +286,7 @@
                         <StackPanel Grid.Row="0">
                             <TextBlock Text="Студент" FontSize="20" FontWeight="Bold" Foreground="#333" Margin="0,0,0,15"/>
 
-                            <TextBlock Text="Выберите для редактирования или оставьте пустым:" FontSize="12" Foreground="#888" Margin="0,0,0,5"/>
+                            <TextBlock Text="Выберите для редактирования или оставьте пустым:" FontSize="12" Foreground="#333" Margin="0,0,0,5"/>
                             <ComboBox x:Name="CmbEditStudent" Style="{StaticResource ModernComboBox}" SelectionChanged="CmbEditStudent_SelectionChanged" DisplayMemberPath="FullName"/>
 
                             <TextBlock Text="ФИО студента:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>

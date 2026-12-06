@@ -64,6 +64,15 @@
         <Grid Grid.Row="1" Margin="20">
             <Border Style="{StaticResource CardStyle}">
                 <DataGrid x:Name="DetailsDataGrid" Style="{StaticResource ModernDataGrid}">
+                    <DataGrid.Resources>
+                        <!-- Цвет выделения, когда таблица в фокусе -->
+                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="LightGray"/>
+
+                        <!-- Цвет выделения, когда таблица не в фокусе (например, вы кликнули на другое окно) -->
+                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="LightGray"/>
+                        <!-- Цвет текста для выделенного элемента (чтобы он был читаемым на сером фоне) -->
+                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="Black"/>
+                    </DataGrid.Resources>
                     <DataGrid.Columns>
                         <!-- Предмет -->
                         <DataGridTextColumn Header="Предмет" Binding="{Binding Subject}" Width="2*">

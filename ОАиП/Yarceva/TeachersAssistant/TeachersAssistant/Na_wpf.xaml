@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:TeachersAssistant"
         mc:Ignorable="d"
-        Title="" 
+        Title="Teaccher Assistant" 
         Loaded="Window_Loaded"
         WindowState="Maximized"
         MinWidth="1024" MinHeight="768"
@@ -222,6 +222,15 @@
 
 
                     <DataGrid x:Name="StudentsDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}">
+                        <DataGrid.Resources>
+                            <!-- Цвет выделения, когда таблица в фокусе -->
+                            <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="LightGray"/>
+
+                            <!-- Цвет выделения, когда таблица не в фокусе (например, вы кликнули на другое окно) -->
+                            <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="LightGray"/>
+                            <!-- Цвет текста для выделенного элемента (чтобы он был читаемым на сером фоне) -->
+                            <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="Black"/>
+                        </DataGrid.Resources>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="2*"/>
                             <DataGridTextColumn Header="Группа" Binding="{Binding StudentsGroup}" Width="1*"/>
@@ -240,7 +249,7 @@
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Button Content="Подробнее" Click="BtnDetails_Click" 
-                            Background="#E6F9F4" Foreground="#20c997" FontWeight="Bold"
+                            Background="#20c997" Foreground="#E6F9F4" FontWeight="Bold"
                             Padding="10,5" Margin="5" BorderThickness="0" Cursor="Hand"/>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
