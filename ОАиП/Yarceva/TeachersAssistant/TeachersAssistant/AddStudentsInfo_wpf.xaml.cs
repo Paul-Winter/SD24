@@ -22,6 +22,11 @@ namespace TeachersAssistant
             public int Id { get; set; }
             public string FullName { get; set; }
             public string StudentsGroup { get; set; }
+
+            public override string ToString()
+            {
+                return FullName;
+            }
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)

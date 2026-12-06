@@ -84,6 +84,7 @@ namespace TeachersAssistant
                             student_id    INT          NOT NULL REFERENCES students(id) ON DELETE CASCADE,
                             subject       VARCHAR(100) NOT NULL,
                             overdue_date  DATE         NOT NULL,
+                            mark          INT          NOT NULL DEFAULT 1,
                             retake        BOOLEAN      NOT NULL DEFAULT TRUE
                         );
                         CREATE TABLE lateness (
