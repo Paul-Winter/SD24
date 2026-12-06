@@ -6,33 +6,41 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <Grid Margin="22">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Border Grid.Row="0" Background="#20c997" CornerRadius="8" Padding="14" Margin="0,0,0,16">
                 <TextBlock x:Name="WindowTitleText" Text="Данные преподавателя" Foreground="White" FontSize="20" FontWeight="Bold"/>
             </Border>
 
             <TextBlock Grid.Row="1" Text="ФИО преподавателя *" FontWeight="SemiBold" Margin="0,0,0,5"/>
-            <TextBox x:Name="txtFio" Grid.Row="2" Height="34"/>
+            <TextBox x:Name="txtFio" Grid.Row="2" Height="34" Margin="2,1,-2,14"/>
             <TextBlock Grid.Row="2" Text="Например: Иванов Иван Иванович" Foreground="#64748B" FontSize="11" VerticalAlignment="Bottom" Margin="4,35,0,0"/>
 
             <TextBlock Grid.Row="3" Text="Электронная почта" FontWeight="SemiBold" Margin="0,12,0,5"/>
-            <TextBox x:Name="txtEmail" Grid.Row="4" Height="34" ToolTip="Например: ivanov@college.ru"/>
+            <TextBox x:Name="txtEmail" Grid.Row="3" Height="34" ToolTip="Например: ivanov@college.ru" Margin="0,33,0,16" Grid.RowSpan="2"/>
             <TextBlock Grid.Row="4" Text="Формат: name@example.com. Поле необязательное." Foreground="#64748B" FontSize="11" VerticalAlignment="Bottom" Margin="4,35,0,0"/>
 
             <TextBlock Grid.Row="5" Text="Год рождения *" FontWeight="SemiBold" Margin="0,12,0,5"/>
-            <TextBox x:Name="txtYear" Grid.Row="6" Height="34" ToolTip="Например: 1985"/>
+            <TextBox x:Name="txtYear" Grid.Row="6" Height="34" ToolTip="Например: 1985" Margin="4,1,-4,15"/>
             <TextBlock Grid.Row="6" Text="Только четыре цифры, например 1985." Foreground="#64748B" FontSize="11" VerticalAlignment="Bottom" Margin="4,35,0,0"/>
 
             <TextBlock Grid.Row="7" Text="Стаж работы, лет *" FontWeight="SemiBold" Margin="0,12,0,5"/>
-            <TextBox x:Name="txtExp" Grid.Row="8" Height="34" ToolTip="Например: 12"/>
+            <TextBox x:Name="txtExp" Grid.Row="7" Height="34" ToolTip="Например: 12" Margin="0,29,0,20" Grid.RowSpan="2"/>
             <TextBlock Grid.Row="8" Text="Целое число от 0 до 80, например 12." Foreground="#64748B" FontSize="11" VerticalAlignment="Bottom" Margin="4,35,0,0"/>
 
             <TextBlock Grid.Row="9" Text="Специализация" FontWeight="SemiBold" Margin="0,12,0,5"/>
-            <TextBox x:Name="txtSpec" Grid.Row="10" Height="75" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+            <TextBox x:Name="txtSpec" Grid.Row="9" Height="75" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Margin="0,33,0,18" Grid.RowSpan="2"/>
             <TextBlock Grid.Row="10" Text="Например: Математика, Физика, Программирование. Можно перечислить через запятую." Foreground="#64748B" FontSize="11" VerticalAlignment="Bottom" Margin="4,78,0,0"/>
 
             <StackPanel Grid.Row="11" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
