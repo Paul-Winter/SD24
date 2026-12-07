@@ -46,7 +46,7 @@ namespace TeachersAssistant
                         break;
                     case "Overdue":
                         TxtHeader.Text = $"Просроченные ДЗ: {studentName}";
-                        query = "SELECT subject, overdue_date, CASE WHEN retake THEN 'Время сдачи истекло' ELSE 'Ожидает сдачи' END FROM overdue_hw WHERE student_id = @id ORDER BY overdue_date DESC";
+                        query = "SELECT subject, overdue_date, CASE WHEN retake THEN 'Ожидает сдачи' ELSE 'Сдано' END FROM overdue_hw WHERE student_id = @id ORDER BY overdue_date DESC";
                         break;
                     case "Lateness":
                         TxtHeader.Text = $"Опоздания: {studentName}";
