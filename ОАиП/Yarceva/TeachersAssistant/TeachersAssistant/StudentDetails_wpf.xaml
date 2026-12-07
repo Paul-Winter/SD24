@@ -106,11 +106,11 @@
                                                 <Setter Property="Foreground" Value="#555555"/>
                                                 <Style.Triggers>
                                                     <!-- Если написано "Сдано" - зеленый -->
-                                                    <DataTrigger Binding="{Binding ExtraInfo}" Value="Сдано">
-                                                        <Setter Property="Foreground" Value="#20c997"/>
+                                                    <DataTrigger Binding="{Binding ExtraInfo}" Value="Ожидает сдачи">
+                                                        <Setter Property="Foreground" Value="#f39c12"/>
                                                     </DataTrigger>
                                                     <!-- Если "Ждет пересдачи" - красный -->
-                                                    <DataTrigger Binding="{Binding ExtraInfo}" Value="Ждет пересдачи">
+                                                    <DataTrigger Binding="{Binding ExtraInfo}" Value="Время сдачи истекло">
                                                         <Setter Property="Foreground" Value="#dc3545"/>
                                                     </DataTrigger>
                                                     <!-- Если это Неаттестация (Пересдач: X) - оранжевый -->
