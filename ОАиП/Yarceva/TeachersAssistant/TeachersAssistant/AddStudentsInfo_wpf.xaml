@@ -183,6 +183,34 @@
             <Setter Property="FontSize" Value="14"/>
         </Style>
 
+        <!-- Стиль для красной кнопки удаления -->
+        <Style x:Key="DangerButton" TargetType="Button">
+            <Setter Property="Background" Value="#dc3545"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="20,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#c82333"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Background" Value="#E0E0E0"/>
+                                <Setter Property="Foreground" Value="#999999"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Стиль для зеленой кнопки -->
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Background" Value="#20c997"/>
@@ -295,7 +323,12 @@
                             <TextBlock Text="Группа:" FontSize="14" FontWeight="SemiBold" Foreground="#555" Margin="0,0,0,5"/>
                             <TextBox x:Name="TxtGroup" Style="{StaticResource ModernTextBox}"/>
 
-                            <Button x:Name="BtnSaveStudent" Content="Сохранить студента" Style="{StaticResource PrimaryButton}" Click="BtnSaveStudent_Click" Margin="0,5,0,15"/>
+                            <!-- Блок с кнопками Сохранить и Удалить -->
+                            <StackPanel Orientation="Horizontal" Margin="0,5,0,15">
+                                <Button x:Name="BtnSaveStudent" Content="Сохранить" Style="{StaticResource PrimaryButton}" Click="BtnSaveStudent_Click" Margin="0,0,10,0" Width="140"/>
+                                <!-- Кнопка удаления (по умолчанию выключена IsEnabled="False") -->
+                                <Button x:Name="BtnDeleteStudent" Content="Удалить" Style="{StaticResource DangerButton}" Click="BtnDeleteStudent_Click" IsEnabled="False" Width="140"/>
+                            </StackPanel>
 
                             <Border Height="1" Background="#EEEEEE" Margin="0,0,0,15"/>
 

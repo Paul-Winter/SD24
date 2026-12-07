@@ -69,14 +69,74 @@ namespace TeachersAssistant
             {
                 TxtFullName.Text = selected.FullName;
                 TxtGroup.Text = selected.StudentsGroup;
-
-                // Загружаем просрочки этого студента
+                BtnDeleteStudent.IsEnabled = true; // <--- ВКЛЮЧАЕМ КНОПКУ
                 LoadOverdueHW(selected.Id);
             }
             else
             {
-                // Если ничего не выбрано - очищаем таблицу
                 OverdueDataGrid.ItemsSource = null;
+                BtnDeleteStudent.IsEnabled = false; // <--- ВЫКЛЮЧАЕМ КНОПКУ
+            }
+        }
+
+        private void BtnDeleteStudent_Click(object sender, RoutedEventArgs e)
+        {
+            if (CmbEditStudent.SelectedItem is StudentComboItem selected)
+            {
+                // Спрашиваем подтверждение (чтобы не удалить случайно)
+                var result = MessageBox.Show($"Вы уверены, что хотите удалить студента {selected.FullName} и ВСЕ его оценки, просрочки и опоздания?",
+                                             "Подтверждение удаления", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                    {
+                        conn.Open();
+                        // Используем транзакцию: если что-то упадет, база откатит все изменения
+                        using (var transaction = conn.BeginTransaction())
+                        {
+                            try
+                            {
+                                // Удаляем все связанные данные по очереди
+                                string[] deleteQueries = {
+                                    "DELETE FROM overdue_hw WHERE student_id = @id",
+                                    "DELETE FROM lateness WHERE student_id = @id",
+                                    "DELETE FROM non_attestation WHERE student_id = @id",
+                                    "DELETE FROM hw_marks WHERE student_id = @id",
+                                    "DELETE FROM cw_marks WHERE student_id = @id",
+                                    "DELETE FROM students WHERE id = @id" // Удаляем самого студента в конце
+                                };
+
+                                foreach (var query in deleteQueries)
+                                {
+                                    using (var cmd = new NpgsqlCommand(query, conn))
+                                    {
+                                        cmd.Transaction = transaction; // Привязываем к транзакции
+                                        cmd.Parameters.AddWithValue("id", selected.Id);
+                                        cmd.ExecuteNonQuery();
+                                    }
+                                }
+
+                                // Если всё прошло успешно - сохраняем изменения
+                                transaction.Commit();
+                                MessageBox.Show("Студент и все его данные успешно удалены!", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
+                            }
+                            catch (Exception ex)
+                            {
+                                // Если произошла ошибка - откатываем всё назад (данные не потеряются)
+                                transaction.Rollback();
+                                MessageBox.Show($"Ошибка при удалении: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                            }
+                        }
+                    }
+
+                    // Очищаем поля и обновляем список студентов
+                    TxtFullName.Text = "";
+                    TxtGroup.Text = "";
+                    CmbEditStudent.SelectedItem = null;
+                    OverdueDataGrid.ItemsSource = null;
+                    LoadStudentsForComboBoxes(); // Перезагружаем ComboBox
+                }
             }
         }
 
