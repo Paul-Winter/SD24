@@ -105,7 +105,6 @@ namespace TeachersAssistant
         {
             if (sender is Button btn && btn.DataContext is Students student)
             {
-                // Передаем ID, ФИО и тип "Lateness" (Опоздания)
                 StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "Lateness");
                 detailsWindow.ShowDialog();
             }
@@ -136,7 +135,6 @@ namespace TeachersAssistant
             this.Close();
         }
 
-        //Галочки по группам
         private void CbAllGroups_Checked(object sender, RoutedEventArgs e)
         {
             if (isUpdating) return;
@@ -181,6 +179,5 @@ namespace TeachersAssistant
             }
             ListFill();
         }
-        //
     }
 }

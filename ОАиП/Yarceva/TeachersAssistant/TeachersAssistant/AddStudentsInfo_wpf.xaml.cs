@@ -16,7 +16,6 @@ namespace TeachersAssistant
             InitializeComponent();
         }
 
-        // Вспомогательный класс для выпадающих списков, чтобы мы знали ID студента
         public class StudentComboItem
         {
             public int Id { get; set; }
@@ -29,12 +28,30 @@ namespace TeachersAssistant
             }
         }
 
+        public class OverdueItem
+        {
+            public int Id { get; set; }
+            public string Subject { get; set; }
+            public DateTime Date { get; set; }
+            public int Mark { get; set; }
+            public bool Retake { get; set; }
+        }
+
+        public class NaItem
+        {
+            public int Id { get; set; }
+            public string Subject { get; set; }
+            public DateTime Date { get; set; }
+            public int RetakeCount { get; set; }
+            public bool CanSubmit => RetakeCount < 3;
+            public bool CanRetake => RetakeCount < 3;
+        }
+
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
             LoadStudentsForComboBoxes();
         }
 
-        // Загружаем студентов в оба ComboBox
         private void LoadStudentsForComboBoxes()
         {
             List<StudentComboItem> students = new List<StudentComboItem>();
@@ -57,25 +74,25 @@ namespace TeachersAssistant
                 }
             }
 
-            // Привязываем список к ComboBox
             CmbEditStudent.ItemsSource = students;
             CmbTargetStudent.ItemsSource = students;
         }
 
-        // Когда выбираем студента для редактирования - заполняем поля
         private void CmbEditStudent_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CmbEditStudent.SelectedItem is StudentComboItem selected)
             {
                 TxtFullName.Text = selected.FullName;
                 TxtGroup.Text = selected.StudentsGroup;
-                BtnDeleteStudent.IsEnabled = true; // <--- ВКЛЮЧАЕМ КНОПКУ
+                BtnDeleteStudent.IsEnabled = true;
                 LoadOverdueHW(selected.Id);
+                LoadNa(selected.Id);
             }
             else
             {
                 OverdueDataGrid.ItemsSource = null;
-                BtnDeleteStudent.IsEnabled = false; // <--- ВЫКЛЮЧАЕМ КНОПКУ
+                NaDataGrid.ItemsSource = null;
+                BtnDeleteStudent.IsEnabled = false;
             }
         }
 
@@ -83,7 +100,6 @@ namespace TeachersAssistant
         {
             if (CmbEditStudent.SelectedItem is StudentComboItem selected)
             {
-                // Спрашиваем подтверждение (чтобы не удалить случайно)
                 var result = MessageBox.Show($"Вы уверены, что хотите удалить студента {selected.FullName} и ВСЕ его оценки, просрочки и опоздания?",
                                              "Подтверждение удаления", MessageBoxButton.YesNo, MessageBoxImage.Warning);
 
@@ -92,63 +108,56 @@ namespace TeachersAssistant
                     using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                     {
                         conn.Open();
-                        // Используем транзакцию: если что-то упадет, база откатит все изменения
                         using (var transaction = conn.BeginTransaction())
                         {
                             try
                             {
-                                // Удаляем все связанные данные по очереди
                                 string[] deleteQueries = {
                                     "DELETE FROM overdue_hw WHERE student_id = @id",
                                     "DELETE FROM lateness WHERE student_id = @id",
                                     "DELETE FROM non_attestation WHERE student_id = @id",
                                     "DELETE FROM hw_marks WHERE student_id = @id",
                                     "DELETE FROM cw_marks WHERE student_id = @id",
-                                    "DELETE FROM students WHERE id = @id" // Удаляем самого студента в конце
+                                    "DELETE FROM students WHERE id = @id"
                                 };
 
                                 foreach (var query in deleteQueries)
                                 {
                                     using (var cmd = new NpgsqlCommand(query, conn))
                                     {
-                                        cmd.Transaction = transaction; // Привязываем к транзакции
+                                        cmd.Transaction = transaction;
                                         cmd.Parameters.AddWithValue("id", selected.Id);
                                         cmd.ExecuteNonQuery();
                                     }
                                 }
 
-                                // Если всё прошло успешно - сохраняем изменения
                                 transaction.Commit();
                                 MessageBox.Show("Студент и все его данные успешно удалены!", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
                             }
                             catch (Exception ex)
                             {
-                                // Если произошла ошибка - откатываем всё назад (данные не потеряются)
                                 transaction.Rollback();
                                 MessageBox.Show($"Ошибка при удалении: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
                             }
                         }
                     }
 
-                    // Очищаем поля и обновляем список студентов
                     TxtFullName.Text = "";
                     TxtGroup.Text = "";
                     CmbEditStudent.SelectedItem = null;
                     OverdueDataGrid.ItemsSource = null;
-                    LoadStudentsForComboBoxes(); // Перезагружаем ComboBox
+                    NaDataGrid.ItemsSource = null;
+                    LoadStudentsForComboBoxes();
                 }
             }
         }
 
-        // Загрузка просрочек из БД
         private void LoadOverdueHW(int studentId)
         {
             List<OverdueItem> list = new List<OverdueItem>();
             using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
             {
                 conn.Open();
-                // ВНИМАНИЕ: тут я предполагаю, что ты добавила колонку mark в overdue_hw
-                // Если её нет, замени mark на 1 в SELECT, а в классе удали сеттер Mark
                 using (var cmd = new NpgsqlCommand("SELECT id, subject, overdue_date, mark, retake FROM overdue_hw WHERE student_id = @id", conn))
                 {
                     cmd.Parameters.AddWithValue("id", studentId);
@@ -161,7 +170,7 @@ namespace TeachersAssistant
                                 Id = reader.GetInt32(0),
                                 Subject = reader.GetString(1),
                                 Date = reader.GetDateTime(2),
-                                Mark = reader.GetInt32(3), // Если колонки нет, поставь 1
+                                Mark = reader.GetInt32(3),
                                 Retake = reader.GetBoolean(4)
                             });
                         }
@@ -171,7 +180,6 @@ namespace TeachersAssistant
             OverdueDataGrid.ItemsSource = list;
         }
 
-        // Сдача просроченного ДЗ
         private void BtnSubmitHW_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn && btn.DataContext is OverdueItem item)
@@ -191,8 +199,6 @@ namespace TeachersAssistant
                     using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                     {
                         conn.Open();
-
-                        // 1. Обновляем саму просрочку (ставим новую оценку и запрещаем пересдачу)
                         string query = "UPDATE overdue_hw SET mark = @mark, retake = false WHERE id = @id";
                         using (var cmd = new NpgsqlCommand(query, conn))
                         {
@@ -201,7 +207,6 @@ namespace TeachersAssistant
                             cmd.ExecuteNonQuery();
                         }
 
-                        // 2. Уменьшаем счетчик просрочек у студента на 1
                         string updateCounter = "UPDATE students SET overdue_hw_count = GREATEST(overdue_hw_count - 1, 0) WHERE id = @studentId";
                         using (var cmdCount = new NpgsqlCommand(updateCounter, conn))
                         {
@@ -209,13 +214,12 @@ namespace TeachersAssistant
                             cmdCount.ExecuteNonQuery();
                         }
 
-                        // 3. ВАЖНО: Добавляем оценку в общую таблицу оценок за ДЗ (чтобы пошел средний балл)
                         string insertMarkQuery = "INSERT INTO hw_marks (student_id, subject, mark_date, mark, overdue) VALUES (@id, @subj, @date, @mark, TRUE)";
                         using (var cmdMark = new NpgsqlCommand(insertMarkQuery, conn))
                         {
                             cmdMark.Parameters.AddWithValue("id", selectedStudent.Id);
                             cmdMark.Parameters.AddWithValue("subj", item.Subject);
-                            cmdMark.Parameters.AddWithValue("date", DateTime.Now.Date); // Дата сдачи - сегодня
+                            cmdMark.Parameters.AddWithValue("date", DateTime.Now.Date);
                             cmdMark.Parameters.AddWithValue("mark", newMark);
                             cmdMark.ExecuteNonQuery();
                         }
@@ -223,7 +227,6 @@ namespace TeachersAssistant
 
                     MessageBox.Show("ДЗ успешно сдано! Оценка внесена в журнал, счетчик обновлен.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
 
-                    // Перезагружаем таблицу просрочек
                     LoadOverdueHW(selectedStudent.Id);
                 }
                 else
@@ -233,7 +236,83 @@ namespace TeachersAssistant
             }
         }
 
-        // СОХРАНЕНИЕ СТУДЕНТА (Добавление нового или обновление существующего)
+        private void LoadNa(int studentId)
+        {
+            List<NaItem> list = new List<NaItem>();
+            using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+            {
+                conn.Open();
+                using (var cmd = new NpgsqlCommand("SELECT id, subject, na_date, retake_count FROM non_attestation WHERE student_id = @id", conn))
+                {
+                    cmd.Parameters.AddWithValue("id", studentId);
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            list.Add(new NaItem
+                            {
+                                Id = reader.GetInt32(0),
+                                Subject = reader.GetString(1),
+                                Date = reader.GetDateTime(2),
+                                RetakeCount = reader.GetInt32(3)
+                            });
+                        }
+                    }
+                }
+            }
+            NaDataGrid.ItemsSource = list;
+        }
+
+        private void BtnSubmitNa_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is NaItem item)
+            {
+                var selectedStudent = (StudentComboItem)CmbEditStudent.SelectedItem;
+
+                var result = MessageBox.Show($"Вы уверены, что студент сдал неаттестацию по предмету '{item.Subject}'?",
+                                             "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+                if (result == MessageBoxResult.Yes)
+                {
+                    using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                    {
+                        conn.Open();
+                        using (var cmd = new NpgsqlCommand("DELETE FROM non_attestation WHERE id = @id", conn))
+                        {
+                            cmd.Parameters.AddWithValue("id", item.Id);
+                            cmd.ExecuteNonQuery();
+                        }
+                        using (var cmdCount = new NpgsqlCommand("UPDATE students SET non_attestation_count = GREATEST(non_attestation_count - 1, 0) WHERE id = @studentId", conn))
+                        {
+                            cmdCount.Parameters.AddWithValue("studentId", selectedStudent.Id);
+                            cmdCount.ExecuteNonQuery();
+                        }
+                    }
+                    MessageBox.Show("Неаттестация сдана и удалена из списка!", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
+                    LoadNa(selectedStudent.Id);
+                }
+            }
+        }
+
+        private void BtnAddRetake_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is NaItem item)
+            {
+                var selectedStudent = (StudentComboItem)CmbEditStudent.SelectedItem;
+
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    using (var cmd = new NpgsqlCommand("UPDATE non_attestation SET retake_count = retake_count + 1 WHERE id = @id", conn))
+                    {
+                        cmd.Parameters.AddWithValue("id", item.Id);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                LoadNa(selectedStudent.Id);
+            }
+        }
+
         private void BtnSaveStudent_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrWhiteSpace(TxtFullName.Text) || string.IsNullOrWhiteSpace(TxtGroup.Text))
@@ -246,7 +325,6 @@ namespace TeachersAssistant
             {
                 conn.Open();
 
-                // Если ничего не выбрано - добавляем нового студента
                 if (CmbEditStudent.SelectedItem == null)
                 {
                     string query = "INSERT INTO students (students_group, full_name) VALUES (@group, @name)";
@@ -258,7 +336,6 @@ namespace TeachersAssistant
                     }
                     MessageBox.Show("Студент успешно добавлен!", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
-                // Если выбран - обновляем данные
                 else
                 {
                     var selected = (StudentComboItem)CmbEditStudent.SelectedItem;
@@ -274,21 +351,18 @@ namespace TeachersAssistant
                 }
             }
 
-            // Очищаем поля и обновляем списки
             TxtFullName.Text = "";
             TxtGroup.Text = "";
             CmbEditStudent.SelectedItem = null;
             LoadStudentsForComboBoxes();
         }
 
-        // Меняем подсказку в зависимости от типа записи
         private void CmbRecordType_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CmbRecordType.SelectedItem is ComboBoxItem item)
             {
                 string tag = item.Tag.ToString();
 
-                // Сначала всегда разблокируем поле по умолчанию
                 TxtValue.IsEnabled = true;
                 TxtValue.Text = "";
 
@@ -300,7 +374,7 @@ namespace TeachersAssistant
                 {
                     LblValue.Text = "Оценка добавленна автоматически";
                     TxtValue.Text = "";
-                    TxtValue.IsEnabled = false; // Запрещаем менять
+                    TxtValue.IsEnabled = false;
                 }
                 else if (tag == "Late")
                 {
@@ -310,7 +384,6 @@ namespace TeachersAssistant
             }
         }
 
-        // ДОБАВЛЕНИЕ ЗАПИСИ (оценка, просрочка, неаттестация, опоздание)
         private void BtnAddRecord_Click(object sender, RoutedEventArgs e)
         {
             if (CmbTargetStudent.SelectedItem == null || CmbRecordType.SelectedItem == null)
@@ -354,7 +427,6 @@ namespace TeachersAssistant
                         query = "INSERT INTO hw_marks (student_id, subject, mark_date, mark, overdue) VALUES (@id, @subj, @date, @mark, FALSE)";
                         break;
                     case "Overdue":
-                        // ВСЕГДА ставим оценку 1 и retake = true (по умолчанию)
                         query = "INSERT INTO overdue_hw (student_id, subject, overdue_date, mark, retake) VALUES (@id, @subj, @date, 1, true)";
                         updateCounterQuery = "UPDATE students SET overdue_hw_count = overdue_hw_count + 1 WHERE id = @id";
                         break;
@@ -399,9 +471,6 @@ namespace TeachersAssistant
             DpDate.SelectedDate = null;
         }
 
-
-
-        // Кнопки переключения по меню (не забудь добавить остальные окна, если их нет)
         private void ExpiredHW_ButtonClick(object sender, RoutedEventArgs e)
         {
             ExpiredHW_wpf expiredHW_wpf = new ExpiredHW_wpf();

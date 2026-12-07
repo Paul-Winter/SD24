@@ -12,6 +12,6 @@ namespace TeachersAssistant
         public string Subject { get; set; }
         public DateTime Date { get; set; }
         public int Mark { get; set; }
-        public bool Retake { get; set; } // true, если можно пересдать
+        public bool Retake { get; set; } 
     }
 }

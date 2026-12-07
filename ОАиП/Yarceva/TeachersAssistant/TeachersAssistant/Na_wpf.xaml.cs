@@ -65,7 +65,7 @@ namespace TeachersAssistant
                     {
                         studentsList.Add(new Students
                         {
-                            Id = reader.GetInt32(0), // <--- ДОБАВИЛИ ЧТЕНИЕ ID
+                            Id = reader.GetInt32(0), 
                             FullName = reader.GetString(2),
                             StudentsGroup = reader.GetString(1),
                             NonAttestationCount = reader.GetInt32(4)
@@ -90,7 +90,7 @@ namespace TeachersAssistant
                         groupsList.Add(new GroupItem
                         {
                             GroupName = reader.GetString(0),
-                            IsChecked = false // По умолчанию не выбраны
+                            IsChecked = false 
                         });
                     }
                 }
@@ -101,7 +101,6 @@ namespace TeachersAssistant
         {
             if (sender is Button btn && btn.DataContext is Students student)
             {
-                // Передаем ID, ФИО и тип "NA"
                 StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "NA");
                 detailsWindow.ShowDialog();
             }
@@ -131,7 +130,6 @@ namespace TeachersAssistant
             this.Close();
         }
 
-        //Галочки по группам
         private void CbAllGroups_Checked(object sender, RoutedEventArgs e)
         {
             if (isUpdating) return;
@@ -176,6 +174,5 @@ namespace TeachersAssistant
             }
             ListFill();
         }
-        //
     }
 }

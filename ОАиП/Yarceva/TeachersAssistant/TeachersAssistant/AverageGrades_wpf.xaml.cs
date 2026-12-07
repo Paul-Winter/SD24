@@ -12,8 +12,6 @@ namespace TeachersAssistant
     {
         private string connectionString = "Host=localhost;Port=5432;Database=teacher_ass;Username=postgres;Password=0000";
         List<GroupItem> groupsList = new List<GroupItem>();
-
-        // ВОТ ОНА, ПЕРЕМЕННАЯ, КОТОРОЙ НЕ ХВАТАЛО
         bool isUpdating = false;
 
         public AverageGrades_wpf()
@@ -24,7 +22,7 @@ namespace TeachersAssistant
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
             LoadGroupsFromDB();
-            CbAllGroups.IsChecked = true; // Ставим главную галочку
+            CbAllGroups.IsChecked = true; 
             ListFill();
         }
 
@@ -42,7 +40,7 @@ namespace TeachersAssistant
                         groupsList.Add(new GroupItem
                         {
                             GroupName = reader.GetString(0),
-                            IsChecked = true // По умолчанию все включены
+                            IsChecked = true 
                         });
                     }
                 }
@@ -67,7 +65,6 @@ namespace TeachersAssistant
             {
                 conn.Open();
 
-                // ОБРАТИ ВНИМАНИЕ: добавили s.id в самый верх
                 string query = @"
             SELECT 
                 s.id, 
@@ -101,7 +98,6 @@ namespace TeachersAssistant
                 {
                     while (reader.Read())
                     {
-                        // Проверь эти индексы! Если база выдает ошибку, значит колонки в базе идут не по порядку.
                         studentsList.Add(new Students
                         {
                             Id = reader.GetInt32(0),
@@ -165,13 +161,11 @@ namespace TeachersAssistant
         {
             if (sender is Button btn && btn.DataContext is Students student)
             {
-                // Передаем тип "Marks" (Оценки)
                 StudentDetails_wpf detailsWindow = new StudentDetails_wpf(student.Id, student.FullName, "Marks");
                 detailsWindow.ShowDialog();
             }
         }
 
-        // Переключение по меню
         private void ExpiredHW_ButtonClick(object sender, RoutedEventArgs e)
         {
             ExpiredHW_wpf expiredHW_wpf = new ExpiredHW_wpf();

@@ -36,17 +36,15 @@ namespace TeachersAssistant
         }
         public void CheckAndCreateDatabase()
         {
-            // 1. Строка подключения к системной базе "postgres" (она есть всегда)
+
             string adminConnectionString = "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=0000";
-            string targetDbName = "teacher_ass"; // Имя твоей базы
+            string targetDbName = "teacher_ass";
 
             try
             {
                 using (NpgsqlConnection conn = new NpgsqlConnection(adminConnectionString))
                 {
                     conn.Open();
-
-                    // 2. Проверяем, существует ли база данных
                     bool dbExists = false;
                     using (var cmd = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = @dbname", conn))
                     {
@@ -54,22 +52,18 @@ namespace TeachersAssistant
                         dbExists = cmd.ExecuteScalar() != null;
                     }
 
-                    // 3. Если базы нет - создаем её и все таблицы
                     if (!dbExists)
                     {
-                        // Создаем саму базу
                         using (var cmd = new NpgsqlCommand($"CREATE DATABASE {targetDbName}", conn))
                         {
                             cmd.ExecuteNonQuery();
                         }
 
-                        // Теперь подключаемся уже к новой базе, чтобы создать таблицы
                         string targetConnectionString = $"Host=localhost;Port=5432;Database={targetDbName};Username=postgres;Password=0000";
                         using (NpgsqlConnection targetConn = new NpgsqlConnection(targetConnectionString))
                         {
                             targetConn.Open();
 
-                            // SQL скрипт для создания всех твоих таблиц
                             string createTablesSql = @"
                         CREATE TABLE students (
                             id                      INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -146,7 +140,6 @@ namespace TeachersAssistant
             {
                 conn.Open();
 
-                // Явно указываем колонки, чтобы не было путаницы с индексами
                 string query = "SELECT id, students_group, full_name, overdue_hw_count FROM students";
 
                 if (CbAllGroups.IsChecked == false && selectedGroups.Count > 0)
@@ -164,10 +157,10 @@ namespace TeachersAssistant
                     {
                         studentsList.Add(new Students
                         {
-                            Id = reader.GetInt32(0),               // id (число)
-                            StudentsGroup = reader.GetString(1),   // students_group (строка)
-                            FullName = reader.GetString(2),        // full_name (строка)
-                            OverdueHWCount = reader.GetInt32(3)    // overdue_hw_count (число)
+                            Id = reader.GetInt32(0),               
+                            StudentsGroup = reader.GetString(1),   
+                            FullName = reader.GetString(2),        
+                            OverdueHWCount = reader.GetInt32(3)    
                         });
                     }
                 }
@@ -189,7 +182,7 @@ namespace TeachersAssistant
                         groupsList.Add(new GroupItem
                         {
                             GroupName = reader.GetString(0),
-                            IsChecked = true // По умолчанию все включены
+                            IsChecked = true 
                         });
                     }
                 }

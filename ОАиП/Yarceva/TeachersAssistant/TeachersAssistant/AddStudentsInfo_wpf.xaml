@@ -85,19 +85,14 @@
 
         <!-- Стиль для ComboBox -->
         <Style x:Key="ModernComboBox" TargetType="ComboBox">
-            <!-- Ваши настройки -->
             <Setter Property="Background" Value="#F8F9FA"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#DDDDDD"/>
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Margin" Value="0,0,0,15"/>
-
-            <!-- Обязательные дополнения для красоты -->
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="#333333"/>
-
-            <!-- Шаблон, который заставляет всё это работать -->
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBox">
@@ -112,7 +107,6 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="30"/>
                                     </Grid.ColumnDefinitions>
-
                                     <ContentPresenter x:Name="contentSite"
                                               IsHitTestVisible="False"
                                               Content="{TemplateBinding SelectionBoxItem}"
@@ -120,7 +114,6 @@
                                               Margin="{TemplateBinding Padding}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                               HorizontalAlignment="Left" />
-
                                     <ToggleButton x:Name="ToggleButton" 
                                           Grid.Column="1"
                                           Focusable="False" 
@@ -139,7 +132,6 @@
                                     </ToggleButton>
                                 </Grid>
                             </Border>
-
                             <Popup x:Name="Popup" 
                            Placement="Bottom" 
                            IsOpen="{TemplateBinding IsDropDownOpen}" 
@@ -159,7 +151,6 @@
                                 </Border>
                             </Popup>
                         </Grid>
-
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="BorderBrush" Value="#BBBBBB"/>
@@ -234,6 +225,8 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Стиль для таблицы -->
         <Style x:Key="ModernDataGrid" TargetType="DataGrid">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -248,6 +241,29 @@
             <Setter Property="SelectionUnit" Value="FullRow"/>
             <Setter Property="AlternatingRowBackground" Value="#F9FBF9"/>
             <Setter Property="CanUserAddRows" Value="False"/>
+        </Style>
+
+        <!-- Стиль для вкладок -->
+        <Style TargetType="TabItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Border" Background="Transparent" Padding="15,8" Margin="0,0,10,0" CornerRadius="6">
+                            <ContentPresenter ContentSource="Header"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#E6F9F4"/>
+                                <Setter Property="Foreground" Value="#20c997"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Border" Property="Background" Value="#F0FDF9"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -303,7 +319,7 @@
                     <ColumnDefinition Width="1.5*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- ЛЕВАЯ КАРТОЧКА: ДОБАВЛЕНИЕ / РЕДАКТИРОВАНИЕ СТУДЕНТА И ПРОСРОЧЕК -->
+                <!-- ЛЕВАЯ КАРТОЧКА: ДОБАВЛЕНИЕ / РЕДАКТИРОВАНИЕ СТУДЕНТА -->
                 <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="20">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -331,29 +347,59 @@
                             </StackPanel>
 
                             <Border Height="1" Background="#EEEEEE" Margin="0,0,0,15"/>
-
-                            <TextBlock Text="Просроченные задания:" FontSize="16" FontWeight="Bold" Foreground="#333" Margin="0,0,0,10"/>
                         </StackPanel>
 
-                        <!-- Таблица просрочек выбранного студента -->
-                        <DataGrid x:Name="OverdueDataGrid" Grid.Row="1" Style="{StaticResource ModernDataGrid}" AutoGenerateColumns="False" IsReadOnly="True">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Предмет" Binding="{Binding Subject}" Width="*"/>
-                                <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" Width="Auto"/>
-                                <DataGridTextColumn Header="Оценка" Binding="{Binding Mark}" Width="Auto"/>
-                                <!-- Проверяем, можно ли пересдать -->
-                                <DataGridTemplateColumn Header="Действие" Width="Auto">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Content="Сдать ДЗ" Click="BtnSubmitHW_Click" 
-                                    IsEnabled="{Binding Retake}" 
-                                    Background="#20c997" Foreground="White" 
-                                    Padding="5,2" Margin="2" BorderThickness="0" Cursor="Hand"/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
+                        <!-- ВКЛАДКИ С ТАБЛИЦАМИ ПРОСРОЧЕК И НЕАТТЕСТАЦИЙ -->
+                        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+
+                            <!-- Вкладка 1: Просрочки -->
+                            <TabItem Header="Просрочки (ДЗ)">
+                                <DataGrid x:Name="OverdueDataGrid" Style="{StaticResource ModernDataGrid}" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,10,0,0">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Предмет" Binding="{Binding Subject}" Width="*"/>
+                                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" Width="Auto"/>
+                                        <DataGridTextColumn Header="Оценка" Binding="{Binding Mark}" Width="Auto"/>
+                                        <DataGridTemplateColumn Header="Действие" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="Сдать ДЗ" Click="BtnSubmitHW_Click" 
+                                                            IsEnabled="{Binding Retake}" 
+                                                            Background="#20c997" Foreground="White" 
+                                                            Padding="5,2" Margin="2" BorderThickness="0" Cursor="Hand"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+
+                            <!-- Вкладка 2: Неаттестации -->
+                            <TabItem Header="Неаттестации">
+                                <DataGrid x:Name="NaDataGrid" Style="{StaticResource ModernDataGrid}" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,10,0,0">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Предмет" Binding="{Binding Subject}" Width="*"/>
+                                        <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" Width="Auto"/>
+                                        <DataGridTextColumn Header="Пересдач" Binding="{Binding RetakeCount}" Width="Auto"/>
+                                        <DataGridTemplateColumn Header="Действие" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Button Content="Сдать" Click="BtnSubmitNa_Click" 
+                                                                IsEnabled="{Binding CanSubmit}"
+                                                                Background="#20c997" Foreground="White" 
+                                                                Padding="5,2" Margin="2" BorderThickness="0" Cursor="Hand"/>
+                                                        <Button Content="+1" Click="BtnAddRetake_Click" 
+                                                                IsEnabled="{Binding CanRetake}"
+                                                                Background="#f39c12" Foreground="White" 
+                                                                Padding="5,2" Margin="2" BorderThickness="0" Cursor="Hand" ToolTip="Добавить пересдачу"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </TabItem>
+                        </TabControl>
                     </Grid>
                 </Border>
 

@@ -15,18 +15,14 @@ namespace TeachersAssistant
         {
             try
             {
-                // 1. Пытаемся отрисовать окно
                 InitializeComponent();
 
                 _studentId = studentId;
                 _detailType = detailType;
-
-                // 2. Пытаемся загрузить данные
                 LoadDetails(studentName);
             }
             catch (Exception ex)
             {
-                // Если что-то упало при создании окна, мы это увидим
                 MessageBox.Show($"Критическая ошибка при открытии окна: {ex.Message}\n\n{ex.StackTrace}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -76,7 +72,6 @@ namespace TeachersAssistant
                             {
                                 list.Add(new DetailItem
                                 {
-                                    // Используем безопасное чтение
                                     Subject = reader.IsDBNull(0) ? "Нет данных" : reader.GetString(0),
                                     Date = reader.IsDBNull(1) ? DateTime.MinValue : reader.GetDateTime(1),
                                     ExtraInfo = reader.IsDBNull(2) ? "" : reader.GetString(2)
