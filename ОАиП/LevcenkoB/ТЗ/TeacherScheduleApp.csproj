@@ -86,10 +86,22 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
+    <Compile Include="AdminPanelWindow.xaml.cs">
+      <DependentUpon>AdminPanelWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="ClassroomsWindow.xaml.cs">
       <DependentUpon>ClassroomsWindow.xaml</DependentUpon>
     </Compile>
-    <Compile Include="DatabaseInitializer.cs" />
+    <Compile Include="DbInitializer.cs" />
+    <Compile Include="ManagersWindow.xaml.cs">
+      <DependentUpon>ManagersWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="PinWindow.xaml.cs">
+      <DependentUpon>PinWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="RoleSelectionWindow.xaml.cs">
+      <DependentUpon>RoleSelectionWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="SubjectsWindow.xaml.cs">
       <DependentUpon>SubjectsWindow.xaml</DependentUpon>
     </Compile>
@@ -114,7 +126,27 @@
     <Compile Include="TeacherWindow.xaml.cs">
       <DependentUpon>TeacherWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="TrashWindow.xaml.cs">
+      <DependentUpon>TrashWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UserRole.cs" />
+    <Page Include="AdminPanelWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="ClassroomsWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="ManagersWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="PinWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="RoleSelectionWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -159,6 +191,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="TeacherWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="TrashWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

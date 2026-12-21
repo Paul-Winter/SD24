@@ -14,6 +14,11 @@ namespace TeacherScheduleApp
         {
             InitializeComponent();
             teacherId = id;
+            if (!Session.IsAdmin)
+            {
+                txtYear.IsEnabled = false;
+                txtExp.IsEnabled = false;
+            }
             WindowTitleText.Text = teacherId > 0 ? "Редактирование преподавателя" : "Новый преподаватель";
             Title = WindowTitleText.Text;
             if (teacherId > 0) LoadTeacher();

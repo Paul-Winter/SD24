@@ -30,6 +30,7 @@ namespace TeacherScheduleApp
                     const string sql = @"
                         SELECT id, number, capacity, room_type
                         FROM classrooms
+                        WHERE is_deleted = FALSE
                         ORDER BY number;";
 
                     using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, connection))
@@ -127,25 +128,69 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    string sql = selectedClassroomId == 0
-                        ? @"INSERT INTO classrooms (number, capacity, room_type, equipment, notes)
-                           VALUES (@number, @capacity, @room_type, @equipment, @notes);"
-                        : @"UPDATE classrooms
-                           SET number = @number, capacity = @capacity, room_type = @room_type,
-                               equipment = @equipment, notes = @notes
-                           WHERE id = @id;";
 
-                    using (NpgsqlCommand command = new NpgsqlCommand(sql, connection))
+                    if (selectedClassroomId == 0)
                     {
-                        command.Parameters.AddWithValue("number", number);
-                        command.Parameters.AddWithValue("capacity", capacity);
-                        command.Parameters.AddWithValue("room_type", roomType);
-                        command.Parameters.AddWithValue("equipment", (object)EquipmentTextBox.Text.Trim() ?? DBNull.Value);
-                        command.Parameters.AddWithValue("notes", (object)NotesTextBox.Text.Trim() ?? DBNull.Value);
-                        if (selectedClassroomId != 0)
-                            command.Parameters.AddWithValue("id", selectedClassroomId);
+                        int deletedId = 0;
+                        using (NpgsqlCommand find = new NpgsqlCommand(
+                            "SELECT id FROM classrooms WHERE number=@number AND is_deleted = TRUE LIMIT 1;", connection))
+                        {
+                            find.Parameters.AddWithValue("number", number);
+                            object val = find.ExecuteScalar();
+                            if (val != null && val != DBNull.Value) deletedId = Convert.ToInt32(val);
+                        }
 
-                        command.ExecuteNonQuery();
+                        if (deletedId != 0)
+                        {
+                            using (NpgsqlCommand restore = new NpgsqlCommand(@"
+                                UPDATE classrooms
+                                SET number=@number, capacity=@capacity, room_type=@room_type,
+                                    equipment=@equipment, notes=@notes, is_deleted=FALSE
+                                WHERE id=@id;", connection))
+                            {
+                                restore.Parameters.AddWithValue("number", number);
+                                restore.Parameters.AddWithValue("capacity", capacity);
+                                restore.Parameters.AddWithValue("room_type", roomType);
+                                restore.Parameters.AddWithValue("equipment", string.IsNullOrWhiteSpace(EquipmentTextBox.Text) ? (object)DBNull.Value : EquipmentTextBox.Text.Trim());
+                                restore.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
+                                restore.Parameters.AddWithValue("id", deletedId);
+                                restore.ExecuteNonQuery();
+                            }
+                            LoadClassrooms();
+                            ClearForm();
+                            MessageBox.Show("Аудитория восстановлена из корзины и обновлена.", "Готово",
+                                MessageBoxButton.OK, MessageBoxImage.Information);
+                            return;
+                        }
+
+                        using (NpgsqlCommand command = new NpgsqlCommand(@"
+                            INSERT INTO classrooms (number, capacity, room_type, equipment, notes)
+                            VALUES (@number, @capacity, @room_type, @equipment, @notes);", connection))
+                        {
+                            command.Parameters.AddWithValue("number", number);
+                            command.Parameters.AddWithValue("capacity", capacity);
+                            command.Parameters.AddWithValue("room_type", roomType);
+                            command.Parameters.AddWithValue("equipment", string.IsNullOrWhiteSpace(EquipmentTextBox.Text) ? (object)DBNull.Value : EquipmentTextBox.Text.Trim());
+                            command.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (NpgsqlCommand command = new NpgsqlCommand(@"
+                            UPDATE classrooms
+                            SET number=@number, capacity=@capacity, room_type=@room_type,
+                                equipment=@equipment, notes=@notes
+                            WHERE id=@id;", connection))
+                        {
+                            command.Parameters.AddWithValue("number", number);
+                            command.Parameters.AddWithValue("capacity", capacity);
+                            command.Parameters.AddWithValue("room_type", roomType);
+                            command.Parameters.AddWithValue("equipment", string.IsNullOrWhiteSpace(EquipmentTextBox.Text) ? (object)DBNull.Value : EquipmentTextBox.Text.Trim());
+                            command.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
+                            command.Parameters.AddWithValue("id", selectedClassroomId);
+                            command.ExecuteNonQuery();
+                        }
                     }
                 }
 
@@ -176,7 +221,7 @@ namespace TeacherScheduleApp
             }
 
             MessageBoxResult answer = MessageBox.Show(
-                "Удалить выбранную аудиторию? Записи расписания сохранятся, но связь с аудиторией будет очищена.",
+                "Переместить выбранную аудиторию в корзину? Записи расписания сохранятся.",
                 "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
             if (answer != MessageBoxResult.Yes)
@@ -188,7 +233,7 @@ namespace TeacherScheduleApp
                 {
                     connection.Open();
                     using (NpgsqlCommand command = new NpgsqlCommand(
-                        "DELETE FROM classrooms WHERE id = @id;", connection))
+                        "UPDATE classrooms SET is_deleted = TRUE WHERE id = @id;", connection))
                     {
                         command.Parameters.AddWithValue("id", selectedClassroomId);
                         command.ExecuteNonQuery();
@@ -197,6 +242,8 @@ namespace TeacherScheduleApp
 
                 LoadClassrooms();
                 ClearForm();
+                MessageBox.Show("Аудитория перемещена в корзину.", "Готово",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {

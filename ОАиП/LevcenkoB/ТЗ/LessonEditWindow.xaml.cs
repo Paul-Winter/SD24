@@ -2,7 +2,6 @@
 using System.Data;
 using System.Globalization;
 using System.Collections.Generic;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Npgsql;
@@ -13,33 +12,65 @@ namespace TeacherScheduleApp
     {
         private readonly string connectionString = "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
         private DataTable groupsTable;
+        private readonly int editScheduleId;
 
-        public LessonEditWindow()
+        private static readonly string[] DefaultTimeSlots =
+        {
+            "09:00 - 10:30",
+            "10:40 - 12:10",
+            "12:40 - 14:10",
+            "14:20 - 15:50",
+            "16:00 - 17:30"
+        };
+
+        public LessonEditWindow(int scheduleId = 0)
         {
             InitializeComponent();
+            editScheduleId = scheduleId;
             LessonDatePicker.SelectedDate = DateTime.Today;
-            StartTimeTextBox.TextChanged += TimeTextBox_TextChanged;
-            EndTimeTextBox.TextChanged += TimeTextBox_TextChanged;
+
+            foreach (string slot in DefaultTimeSlots)
+                TimeSlotComboBox.Items.Add(slot);
+            TimeSlotComboBox.SelectedIndex = 0;
+
             UpdateHoursInfo();
             LoadReferenceData();
+
+            if (editScheduleId > 0)
+            {
+                Title = "Редактирование пары";
+                HeaderText.Text = "Редактирование занятия";
+                LoadLessonForEdit();
+            }
         }
 
-        private void TimeTextBox_TextChanged(object sender, TextChangedEventArgs e)
+        private void TimeSlotComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateHoursInfo();
+        }
+
+        private bool TryGetSelectedTime(out TimeSpan startTime, out TimeSpan endTime)
+        {
+            startTime = TimeSpan.Zero;
+            endTime = TimeSpan.Zero;
+
+            string slot = TimeSlotComboBox.SelectedItem as string;
+            if (string.IsNullOrWhiteSpace(slot)) return false;
+
+            string[] parts = slot.Split(new[] { " - " }, StringSplitOptions.None);
+            if (parts.Length != 2) return false;
+
+            return TimeSpan.TryParseExact(parts[0].Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out startTime)
+                && TimeSpan.TryParseExact(parts[1].Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out endTime)
+                && endTime > startTime;
         }
 
         private void UpdateHoursInfo()
         {
-            if (HoursInfoText == null || StartTimeTextBox == null || EndTimeTextBox == null)
-                return;
+            if (HoursInfoText == null || TimeSlotComboBox == null) return;
 
-            TimeSpan startTime;
-            TimeSpan endTime;
-            bool validStart = TimeSpan.TryParseExact(StartTimeTextBox.Text.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out startTime);
-            bool validEnd = TimeSpan.TryParseExact(EndTimeTextBox.Text.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out endTime);
-
-            if (validStart && validEnd && endTime > startTime)
+            TimeSpan startTime, endTime;
+            if (TryGetSelectedTime(out startTime, out endTime))
             {
                 decimal minutes = Convert.ToDecimal((endTime - startTime).TotalMinutes);
                 decimal academicHours = Math.Round(minutes / 45m, 1, MidpointRounding.AwayFromZero);
@@ -48,7 +79,7 @@ namespace TeacherScheduleApp
             }
             else
             {
-                HoursInfoText.Text = "Введите корректное время начала и окончания.";
+                HoursInfoText.Text = "Выберите время занятия из списка.";
             }
         }
 
@@ -59,13 +90,14 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    LoadCombo(TeacherComboBox, "SELECT id, full_name FROM teachers ORDER BY full_name;", connection);
-                    LoadCombo(SubjectComboBox, "SELECT id, name FROM subjects ORDER BY name;", connection);
+                    LoadCombo(TeacherComboBox, "SELECT id, full_name FROM teachers WHERE is_deleted = FALSE ORDER BY full_name;", connection);
+                    LoadCombo(SubjectComboBox, "SELECT id, name FROM subjects WHERE is_deleted = FALSE ORDER BY name;", connection);
                     groupsTable = new DataTable();
-                    using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter("SELECT id, name, student_count FROM groups ORDER BY name;", connection))
+                    using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(
+                        "SELECT id, name, student_count FROM groups WHERE is_deleted = FALSE ORDER BY name;", connection))
                         adapter.Fill(groupsTable);
                     GroupsListBox.ItemsSource = groupsTable.DefaultView;
-                    LoadCombo(ClassroomComboBox, "SELECT id, number, capacity FROM classrooms ORDER BY number;", connection);
+                    LoadCombo(ClassroomComboBox, "SELECT id, number, capacity FROM classrooms WHERE is_deleted = FALSE ORDER BY number;", connection);
                 }
                 if (TeacherComboBox.Items.Count > 0) TeacherComboBox.SelectedIndex = 0;
                 if (SubjectComboBox.Items.Count > 0) SubjectComboBox.SelectedIndex = 0;
@@ -75,8 +107,94 @@ namespace TeacherScheduleApp
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Не удалось загрузить списки. Проверьте, что миграции 001 и 002 выполнены.\n\n" + ex.Message,
+                MessageBox.Show("Не удалось загрузить списки.\n\n" + ex.Message,
                     "Ошибка загрузки", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void LoadLessonForEdit()
+        {
+            try
+            {
+                using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
+                {
+                    connection.Open();
+
+                    int teacherId, subjectId, groupId, classroomId;
+                    DateTime lessonDate;
+                    TimeSpan startTime, endTime;
+                    string lessonType;
+
+                    using (NpgsqlCommand cmd = new NpgsqlCommand(@"
+                        SELECT teacher_id, subject_id, group_id, classroom_id, lesson_date,
+                               start_time, end_time, lesson_type
+                        FROM schedule WHERE id = @id AND is_deleted = FALSE;", connection))
+                    {
+                        cmd.Parameters.AddWithValue("id", editScheduleId);
+                        using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            if (!reader.Read())
+                            {
+                                MessageBox.Show("Пара не найдена или перемещена в корзину.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                Close();
+                                return;
+                            }
+                            teacherId = Convert.ToInt32(reader["teacher_id"]);
+                            subjectId = Convert.ToInt32(reader["subject_id"]);
+                            groupId = Convert.ToInt32(reader["group_id"]);
+                            classroomId = reader["classroom_id"] == DBNull.Value ? 0 : Convert.ToInt32(reader["classroom_id"]);
+                            lessonDate = Convert.ToDateTime(reader["lesson_date"]);
+                            startTime = (TimeSpan)reader["start_time"];
+                            endTime = (TimeSpan)reader["end_time"];
+                            lessonType = Convert.ToString(reader["lesson_type"]);
+                        }
+                    }
+
+                    List<int> groupIds = new List<int> { groupId };
+                    using (NpgsqlCommand cmd = new NpgsqlCommand(
+                        "SELECT group_id FROM schedule_additional_groups WHERE schedule_id = @id;", connection))
+                    {
+                        cmd.Parameters.AddWithValue("id", editScheduleId);
+                        using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                                groupIds.Add(Convert.ToInt32(reader["group_id"]));
+                        }
+                    }
+
+                    TeacherComboBox.SelectedValue = teacherId;
+                    SubjectComboBox.SelectedValue = subjectId;
+                    if (classroomId != 0) ClassroomComboBox.SelectedValue = classroomId;
+                    LessonDatePicker.SelectedDate = lessonDate;
+
+                    string slot = startTime.ToString(@"hh\:mm") + " - " + endTime.ToString(@"hh\:mm");
+                    if (!TimeSlotComboBox.Items.Contains(slot))
+                        TimeSlotComboBox.Items.Add(slot);
+                    TimeSlotComboBox.SelectedItem = slot;
+                    UpdateHoursInfo();
+
+                    foreach (ComboBoxItem item in LessonTypeComboBox.Items)
+                    {
+                        if (Convert.ToString(item.Content) == lessonType)
+                        {
+                            LessonTypeComboBox.SelectedItem = item;
+                            break;
+                        }
+                    }
+
+                    GroupsListBox.SelectedItems.Clear();
+                    foreach (DataRowView row in GroupsListBox.Items)
+                    {
+                        int gid = Convert.ToInt32(row["id"]);
+                        if (groupIds.Contains(gid))
+                            GroupsListBox.SelectedItems.Add(row);
+                    }
+                    UpdateGroupsInfo();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить пару: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -138,13 +256,10 @@ namespace TeacherScheduleApp
                 return;
             }
 
-            TimeSpan startTime;
-            TimeSpan endTime;
-            if (!TimeSpan.TryParseExact(StartTimeTextBox.Text.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out startTime) ||
-                !TimeSpan.TryParseExact(EndTimeTextBox.Text.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out endTime) ||
-                startTime < TimeSpan.Zero || endTime >= TimeSpan.FromDays(1) || endTime <= startTime)
+            TimeSpan startTime, endTime;
+            if (!TryGetSelectedTime(out startTime, out endTime))
             {
-                MessageBox.Show("Введите время в формате ЧЧ:ММ, например 09:00 и 10:30. Окончание должно быть позже начала.",
+                MessageBox.Show("Выберите время занятия из выпадающего списка.",
                     "Неверное время", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -158,7 +273,7 @@ namespace TeacherScheduleApp
             int totalStudents = GetSelectedStudentCount();
             string classroomNumber = Convert.ToString(classroomRow["number"]);
             DateTime lessonDate = LessonDatePicker.SelectedDate.Value.Date;
-            // Учебная нагрузка хранится в академических часах: 1 академический час = 45 минут.
+
             decimal durationMinutes = Convert.ToDecimal((endTime - startTime).TotalMinutes);
             decimal hours = Math.Round(durationMinutes / 45m, 1, MidpointRounding.AwayFromZero);
             ComboBoxItem typeItem = LessonTypeComboBox.SelectedItem as ComboBoxItem;
@@ -167,8 +282,6 @@ namespace TeacherScheduleApp
             int weekNumber = CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(
                 lessonDate, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
 
-            // Учебный год: сентябрь-декабрь относятся к году, который начинается в этом году;
-            // январь-август — к учебному году, начавшемуся в предыдущем календарном году.
             string academicYear = lessonDate.Month >= 9
                 ? lessonDate.Year + "-" + (lessonDate.Year + 1)
                 : (lessonDate.Year - 1) + "-" + lessonDate.Year;
@@ -182,7 +295,7 @@ namespace TeacherScheduleApp
                     using (NpgsqlTransaction transaction = connection.BeginTransaction())
                     {
                         using (NpgsqlCommand holiday = new NpgsqlCommand(
-                            "SELECT title FROM holidays WHERE holiday_date=@date AND day_type IN ('Праздник','Выходной') LIMIT 1;", connection, transaction))
+                            "SELECT title FROM holidays WHERE holiday_date=@date AND day_type IN ('Праздник','Выходной') AND is_deleted = FALSE LIMIT 1;", connection, transaction))
                         {
                             holiday.Parameters.AddWithValue("date", lessonDate);
                             object holidayName = holiday.ExecuteScalar();
@@ -194,33 +307,34 @@ namespace TeacherScheduleApp
                             }
                         }
 
-                        using (NpgsqlCommand capacity = new NpgsqlCommand("SELECT capacity FROM classrooms WHERE id=@id;", connection, transaction))
+                        using (NpgsqlCommand capacity = new NpgsqlCommand(
+                            "SELECT capacity FROM classrooms WHERE id=@id AND is_deleted = FALSE;", connection, transaction))
                         {
                             capacity.Parameters.AddWithValue("id", classroomId);
                             object capacityValue = capacity.ExecuteScalar();
-                            if (capacityValue != null && capacityValue != DBNull.Value && Convert.ToInt32(capacityValue) < totalStudents)
+                            if (capacityValue == null || capacityValue == DBNull.Value)
+                            {
+                                MessageBox.Show("Аудитория " + classroomNumber + " не найдена или перемещена в корзину. Выберите другую аудиторию.",
+                                    "Аудитория недоступна", MessageBoxButton.OK, MessageBoxImage.Warning);
+                                return;
+                            }
+                            if (Convert.ToInt32(capacityValue) < totalStudents)
                             {
                                 MessageBox.Show("В аудитории " + classroomNumber + " недостаточно мест. Вместимость: " +
                                     Convert.ToInt32(capacityValue) + ", студентов в выбранных группах: " + totalStudents + ".",
                                     "Недостаточная вместимость", MessageBoxButton.OK, MessageBoxImage.Warning);
                                 return;
                             }
-                            if (capacityValue == null || capacityValue == DBNull.Value)
-                            {
-                                MessageBox.Show("Для аудитории " + classroomNumber + " не указана вместимость. Укажите её в справочнике аудиторий перед созданием пары.",
-                                    "Не указана вместимость", MessageBoxButton.OK, MessageBoxImage.Warning);
-                                return;
-                            }
                         }
 
-                        // Каждая выбранная группа должна иметь учебный план на соответствующий год и семестр.
                         foreach (int groupId in groupIds)
                         {
                             decimal plannedHours;
                             using (NpgsqlCommand plan = new NpgsqlCommand(@"
                                 SELECT planned_hours FROM group_subject_load
                                 WHERE group_id=@group_id AND subject_id=@subject_id
-                                  AND academic_year=@academic_year AND semester=@semester;", connection, transaction))
+                                  AND academic_year=@academic_year AND semester=@semester
+                                  AND is_deleted = FALSE;", connection, transaction))
                             {
                                 plan.Parameters.AddWithValue("group_id", groupId);
                                 plan.Parameters.AddWithValue("subject_id", subjectId);
@@ -243,7 +357,8 @@ namespace TeacherScheduleApp
                             using (NpgsqlCommand used = new NpgsqlCommand(@"
                                 SELECT COALESCE(SUM(s.hours_count), 0)
                                 FROM schedule s
-                                WHERE s.subject_id=@subject_id AND s.status <> 'отменено'
+                                WHERE s.subject_id=@subject_id AND s.status <> 'отменено' AND s.is_deleted = FALSE
+                                  AND s.id <> @edit_id
                                   AND s.lesson_date >= @period_start AND s.lesson_date < @period_end
                                   AND (s.group_id=@group_id OR EXISTS (
                                       SELECT 1 FROM schedule_additional_groups sag
@@ -257,6 +372,7 @@ namespace TeacherScheduleApp
                                 used.Parameters.AddWithValue("group_id", groupId);
                                 used.Parameters.AddWithValue("period_start", periodStart);
                                 used.Parameters.AddWithValue("period_end", periodEnd);
+                                used.Parameters.AddWithValue("edit_id", editScheduleId);
                                 usedHours = Convert.ToDecimal(used.ExecuteScalar());
                             }
 
@@ -264,7 +380,7 @@ namespace TeacherScheduleApp
                             {
                                 DataRow[] selected = groupsTable.Select("id=" + groupId);
                                 string groupName = selected.Length > 0 ? Convert.ToString(selected[0]["name"]) : groupId.ToString();
-                                MessageBox.Show("Нельзя добавить пару для группы " + groupName + ": план по дисциплине будет превышен.\n\n" +
+                                MessageBox.Show("Нельзя сохранить пару для группы " + groupName + ": план по дисциплине будет превышен.\n\n" +
                                     "План: " + plannedHours.ToString("0.##") + " академ. ч.\nУже запланировано: " + usedHours.ToString("0.##") + " академ. ч.\n" +
                                     "Новое занятие: " + hours.ToString("0.##") + " академ. ч.\nОстанется: " + Math.Max(0, plannedHours - usedHours).ToString("0.##") + " академ. ч.",
                                     "Превышение учебного плана", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -272,10 +388,10 @@ namespace TeacherScheduleApp
                             }
                         }
 
-                        // Проверка пересечений преподавателя, выбранных групп и аудитории.
                         const string conflictSql = @"
                             SELECT COUNT(*) FROM schedule s
-                            WHERE s.lesson_date=@date AND s.status <> 'отменено'
+                            WHERE s.lesson_date=@date AND s.status <> 'отменено' AND s.is_deleted = FALSE
+                              AND s.id <> @edit_id
                               AND s.start_time < @end_time AND s.end_time > @start_time
                               AND (
                                   s.teacher_id=@teacher_id
@@ -294,6 +410,7 @@ namespace TeacherScheduleApp
                             conflict.Parameters.AddWithValue("teacher_id", teacherId);
                             conflict.Parameters.AddWithValue("classroom_id", classroomId);
                             conflict.Parameters.AddWithValue("group_ids", groupIds.ToArray());
+                            conflict.Parameters.AddWithValue("edit_id", editScheduleId);
                             if (Convert.ToInt32(conflict.ExecuteScalar()) > 0)
                             {
                                 MessageBox.Show("Обнаружено пересечение по времени. Преподаватель, одна из выбранных групп или аудитория уже заняты.",
@@ -302,30 +419,69 @@ namespace TeacherScheduleApp
                             }
                         }
 
-                        const string insertSql = @"INSERT INTO schedule
-                            (teacher_id, subject_id, group_id, auditorium_number, classroom_id,
-                             day_of_week, lesson_date, start_time, end_time, status,
-                             is_teacher_present, hours_count, lesson_type, week_number)
-                            VALUES (@teacher_id, @subject_id, @group_id, @auditorium_number, @classroom_id,
-                                    @day_of_week, @lesson_date, @start_time, @end_time, 'ожидается',
-                                    FALSE, @hours_count, @lesson_type, @week_number)
-                            RETURNING id;";
                         int scheduleId;
-                        using (NpgsqlCommand command = new NpgsqlCommand(insertSql, connection, transaction))
+                        if (editScheduleId == 0)
                         {
-                            command.Parameters.AddWithValue("teacher_id", teacherId);
-                            command.Parameters.AddWithValue("subject_id", subjectId);
-                            command.Parameters.AddWithValue("group_id", groupIds[0]);
-                            command.Parameters.AddWithValue("auditorium_number", classroomNumber);
-                            command.Parameters.AddWithValue("classroom_id", classroomId);
-                            command.Parameters.AddWithValue("day_of_week", dayOfWeek);
-                            command.Parameters.AddWithValue("lesson_date", lessonDate);
-                            command.Parameters.AddWithValue("start_time", startTime);
-                            command.Parameters.AddWithValue("end_time", endTime);
-                            command.Parameters.AddWithValue("hours_count", hours);
-                            command.Parameters.AddWithValue("lesson_type", lessonType);
-                            command.Parameters.AddWithValue("week_number", weekNumber);
-                            scheduleId = Convert.ToInt32(command.ExecuteScalar());
+                            const string insertSql = @"INSERT INTO schedule
+                                (teacher_id, subject_id, group_id, auditorium_number, classroom_id,
+                                 day_of_week, lesson_date, start_time, end_time, status,
+                                 is_teacher_present, hours_count, lesson_type, week_number)
+                                VALUES (@teacher_id, @subject_id, @group_id, @auditorium_number, @classroom_id,
+                                        @day_of_week, @lesson_date, @start_time, @end_time, 'ожидается',
+                                        FALSE, @hours_count, @lesson_type, @week_number)
+                                RETURNING id;";
+                            using (NpgsqlCommand command = new NpgsqlCommand(insertSql, connection, transaction))
+                            {
+                                command.Parameters.AddWithValue("teacher_id", teacherId);
+                                command.Parameters.AddWithValue("subject_id", subjectId);
+                                command.Parameters.AddWithValue("group_id", groupIds[0]);
+                                command.Parameters.AddWithValue("auditorium_number", classroomNumber);
+                                command.Parameters.AddWithValue("classroom_id", classroomId);
+                                command.Parameters.AddWithValue("day_of_week", dayOfWeek);
+                                command.Parameters.AddWithValue("lesson_date", lessonDate);
+                                command.Parameters.AddWithValue("start_time", startTime);
+                                command.Parameters.AddWithValue("end_time", endTime);
+                                command.Parameters.AddWithValue("hours_count", hours);
+                                command.Parameters.AddWithValue("lesson_type", lessonType);
+                                command.Parameters.AddWithValue("week_number", weekNumber);
+                                scheduleId = Convert.ToInt32(command.ExecuteScalar());
+                            }
+                        }
+                        else
+                        {
+                            scheduleId = editScheduleId;
+                            const string updateSql = @"
+                                UPDATE schedule SET
+                                    teacher_id=@teacher_id, subject_id=@subject_id, group_id=@group_id,
+                                    auditorium_number=@auditorium_number, classroom_id=@classroom_id,
+                                    day_of_week=@day_of_week, lesson_date=@lesson_date,
+                                    start_time=@start_time, end_time=@end_time,
+                                    hours_count=@hours_count, lesson_type=@lesson_type, week_number=@week_number
+                                WHERE id=@id;";
+                            using (NpgsqlCommand command = new NpgsqlCommand(updateSql, connection, transaction))
+                            {
+                                command.Parameters.AddWithValue("teacher_id", teacherId);
+                                command.Parameters.AddWithValue("subject_id", subjectId);
+                                command.Parameters.AddWithValue("group_id", groupIds[0]);
+                                command.Parameters.AddWithValue("auditorium_number", classroomNumber);
+                                command.Parameters.AddWithValue("classroom_id", classroomId);
+                                command.Parameters.AddWithValue("day_of_week", dayOfWeek);
+                                command.Parameters.AddWithValue("lesson_date", lessonDate);
+                                command.Parameters.AddWithValue("start_time", startTime);
+                                command.Parameters.AddWithValue("end_time", endTime);
+                                command.Parameters.AddWithValue("hours_count", hours);
+                                command.Parameters.AddWithValue("lesson_type", lessonType);
+                                command.Parameters.AddWithValue("week_number", weekNumber);
+                                command.Parameters.AddWithValue("id", editScheduleId);
+                                command.ExecuteNonQuery();
+                            }
+
+                            using (NpgsqlCommand del = new NpgsqlCommand(
+                                "DELETE FROM schedule_additional_groups WHERE schedule_id=@id;", connection, transaction))
+                            {
+                                del.Parameters.AddWithValue("id", editScheduleId);
+                                del.ExecuteNonQuery();
+                            }
                         }
 
                         for (int i = 1; i < groupIds.Count; i++)
@@ -343,7 +499,8 @@ namespace TeacherScheduleApp
                     }
                 }
 
-                MessageBox.Show("Занятие успешно добавлено.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(editScheduleId == 0 ? "Занятие успешно добавлено." : "Занятие успешно обновлено.",
+                    "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;
                 Close();
             }

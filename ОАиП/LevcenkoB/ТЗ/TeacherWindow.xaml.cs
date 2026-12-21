@@ -7,13 +7,18 @@ namespace TeacherScheduleApp
 {
     public partial class TeacherWindow : Window
     {
-        private string connectionString = "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
-        private int currentTeacherId;
+        private readonly string connectionString = "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
+        private readonly int currentTeacherId;
 
         public TeacherWindow(int teacherId)
         {
             InitializeComponent();
             currentTeacherId = teacherId;
+            if (!Session.IsAdmin)
+            {
+                btnEditTeacher.Visibility = Visibility.Collapsed;
+                btnDismissTeacher.Visibility = Visibility.Collapsed;
+            }
             LoadTeacherInfo();
         }
 
@@ -23,6 +28,46 @@ namespace TeacherScheduleApp
             editWindow.Owner = this;
             if (editWindow.ShowDialog() == true)
                 LoadTeacherInfo();
+        }
+
+        private void btnDismissTeacher_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                int lessonsCount = 0;
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    using (NpgsqlCommand cmd = new NpgsqlCommand("SELECT COUNT(*) FROM schedule WHERE teacher_id=@id;", conn))
+                    {
+                        cmd.Parameters.AddWithValue("id", currentTeacherId);
+                        lessonsCount = Convert.ToInt32(cmd.ExecuteScalar());
+                    }
+                }
+
+                string message = lessonsCount > 0
+                    ? "У преподавателя есть " + lessonsCount + " пар в расписании. При увольнении они будут удалены. Продолжить?"
+                    : "Уволить выбранного преподавателя?";
+                if (MessageBox.Show(message, "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    using (NpgsqlCommand cmd = new NpgsqlCommand("DELETE FROM teachers WHERE id=@id;", conn))
+                    {
+                        cmd.Parameters.AddWithValue("id", currentTeacherId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                MessageBox.Show("Преподаватель уволен.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+                DialogResult = true;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка при увольнении: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void LoadTeacherInfo()

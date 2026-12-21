@@ -27,8 +27,8 @@ namespace TeacherScheduleApp
             using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
             {
                 connection.Open();
-                LoadCombo(GroupComboBox, "SELECT id, name FROM groups ORDER BY name;", connection);
-                LoadCombo(SubjectComboBox, "SELECT id, name FROM subjects ORDER BY name;", connection);
+                LoadCombo(GroupComboBox, "SELECT id, name FROM groups WHERE is_deleted = FALSE ORDER BY name;", connection);
+                LoadCombo(SubjectComboBox, "SELECT id, name FROM subjects WHERE is_deleted = FALSE ORDER BY name;", connection);
             }
             if (GroupComboBox.Items.Count > 0) GroupComboBox.SelectedIndex = 0;
             if (SubjectComboBox.Items.Count > 0) SubjectComboBox.SelectedIndex = 0;
@@ -56,6 +56,7 @@ namespace TeacherScheduleApp
                     FROM group_subject_load l
                     JOIN groups g ON g.id=l.group_id
                     JOIN subjects s ON s.id=l.subject_id
+                    WHERE l.is_deleted = FALSE
                     ORDER BY l.academic_year DESC, l.semester, g.name, s.name;";
                 using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, connection))
                 {
@@ -121,26 +122,94 @@ namespace TeacherScheduleApp
                 return;
             }
             int semester = SemesterComboBox.SelectedIndex + 1;
+            int groupId = Convert.ToInt32(GroupComboBox.SelectedValue);
+            int subjectId = Convert.ToInt32(SubjectComboBox.SelectedValue);
+
             try
             {
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    string sql = selectedLoadId == 0
-                        ? @"INSERT INTO group_subject_load (group_id, subject_id, academic_year, semester, planned_hours, independent_work_hours)
-                            VALUES (@group_id, @subject_id, @year, @semester, @planned, @independent);"
-                        : @"UPDATE group_subject_load SET group_id=@group_id, subject_id=@subject_id, academic_year=@year,
-                            semester=@semester, planned_hours=@planned, independent_work_hours=@independent WHERE id=@id;";
-                    using (NpgsqlCommand command = new NpgsqlCommand(sql, connection))
+
+                    if (selectedLoadId == 0)
                     {
-                        command.Parameters.AddWithValue("group_id", Convert.ToInt32(GroupComboBox.SelectedValue));
-                        command.Parameters.AddWithValue("subject_id", Convert.ToInt32(SubjectComboBox.SelectedValue));
-                        command.Parameters.AddWithValue("year", year);
-                        command.Parameters.AddWithValue("semester", semester);
-                        command.Parameters.AddWithValue("planned", planned);
-                        command.Parameters.AddWithValue("independent", independent);
-                        if (selectedLoadId != 0) command.Parameters.AddWithValue("id", selectedLoadId);
-                        command.ExecuteNonQuery();
+                        int existingId = 0;
+                        bool existingDeleted = false;
+
+                        using (NpgsqlCommand find = new NpgsqlCommand(@"
+                            SELECT id, is_deleted FROM group_subject_load
+                            WHERE group_id=@group_id AND subject_id=@subject_id
+                              AND academic_year=@year AND semester=@semester
+                            LIMIT 1;", connection))
+                        {
+                            find.Parameters.AddWithValue("group_id", groupId);
+                            find.Parameters.AddWithValue("subject_id", subjectId);
+                            find.Parameters.AddWithValue("year", year);
+                            find.Parameters.AddWithValue("semester", semester);
+                            using (NpgsqlDataReader reader = find.ExecuteReader())
+                            {
+                                if (reader.Read())
+                                {
+                                    existingId = Convert.ToInt32(reader["id"]);
+                                    existingDeleted = Convert.ToBoolean(reader["is_deleted"]);
+                                }
+                            }
+                        }
+
+                        if (existingId != 0 && !existingDeleted)
+                        {
+                            MessageBox.Show("Для этой группы, дисциплины, учебного года и семестра запись уже существует. Выберите её в списке для редактирования.", "Дубликат нагрузки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            return;
+                        }
+
+                        if (existingId != 0 && existingDeleted)
+                        {
+                            using (NpgsqlCommand restore = new NpgsqlCommand(@"
+                                UPDATE group_subject_load
+                                SET planned_hours=@planned, independent_work_hours=@independent, is_deleted=FALSE
+                                WHERE id=@id;", connection))
+                            {
+                                restore.Parameters.AddWithValue("planned", planned);
+                                restore.Parameters.AddWithValue("independent", independent);
+                                restore.Parameters.AddWithValue("id", existingId);
+                                restore.ExecuteNonQuery();
+                            }
+                            LoadRows();
+                            ClearForm();
+                            MessageBox.Show("Учебная нагрузка восстановлена из корзины и обновлена.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+                            return;
+                        }
+
+                        using (NpgsqlCommand command = new NpgsqlCommand(@"
+                            INSERT INTO group_subject_load (group_id, subject_id, academic_year, semester, planned_hours, independent_work_hours)
+                            VALUES (@group_id, @subject_id, @year, @semester, @planned, @independent);", connection))
+                        {
+                            command.Parameters.AddWithValue("group_id", groupId);
+                            command.Parameters.AddWithValue("subject_id", subjectId);
+                            command.Parameters.AddWithValue("year", year);
+                            command.Parameters.AddWithValue("semester", semester);
+                            command.Parameters.AddWithValue("planned", planned);
+                            command.Parameters.AddWithValue("independent", independent);
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (NpgsqlCommand command = new NpgsqlCommand(@"
+                            UPDATE group_subject_load
+                            SET group_id=@group_id, subject_id=@subject_id, academic_year=@year,
+                                semester=@semester, planned_hours=@planned, independent_work_hours=@independent
+                            WHERE id=@id;", connection))
+                        {
+                            command.Parameters.AddWithValue("group_id", groupId);
+                            command.Parameters.AddWithValue("subject_id", subjectId);
+                            command.Parameters.AddWithValue("year", year);
+                            command.Parameters.AddWithValue("semester", semester);
+                            command.Parameters.AddWithValue("planned", planned);
+                            command.Parameters.AddWithValue("independent", independent);
+                            command.Parameters.AddWithValue("id", selectedLoadId);
+                            command.ExecuteNonQuery();
+                        }
                     }
                 }
                 LoadRows();
@@ -164,13 +233,14 @@ namespace TeacherScheduleApp
                 MessageBox.Show("Сначала выберите запись в списке.", "Удаление", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            if (MessageBox.Show("Удалить выбранную запись учебной нагрузки?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show("Переместить выбранную запись учебной нагрузки в корзину?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try
             {
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    using (NpgsqlCommand command = new NpgsqlCommand("DELETE FROM group_subject_load WHERE id=@id;", connection))
+                    using (NpgsqlCommand command = new NpgsqlCommand(
+                        "UPDATE group_subject_load SET is_deleted = TRUE WHERE id=@id;", connection))
                     {
                         command.Parameters.AddWithValue("id", selectedLoadId);
                         command.ExecuteNonQuery();
@@ -178,6 +248,7 @@ namespace TeacherScheduleApp
                 }
                 LoadRows();
                 ClearForm();
+                MessageBox.Show("Запись нагрузки перемещена в корзину.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex) { MessageBox.Show("Ошибка удаления: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
         }

@@ -1,7 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Npgsql;
 
@@ -9,12 +12,37 @@ namespace TeacherScheduleApp
 {
     public partial class MainWindow : Window
     {
-        private string connectionString = "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
+        private readonly string connectionString =
+            "Host=localhost;Port=5432;Database=schedule_db;Username=postgres;Password=0000;";
+
+        private DateTime currentMonday;
+        private readonly string[] timeSlots =
+        {
+            "09:00 - 10:30",
+            "10:40 - 12:10",
+            "12:40 - 14:10",
+            "14:20 - 15:50",
+            "16:00 - 17:30"
+        };
+
+        private Point dragStartPoint;
+        private LessonCardTag draggedCard;
+
+        private class LessonCardTag
+        {
+            public int Id;
+            public int TeacherId;
+            public int GroupId;
+            public int ClassroomId;
+            public DateTime LessonDate;
+            public TimeSpan StartTime;
+            public TimeSpan EndTime;
+        }
 
         public MainWindow()
         {
             InitializeComponent();
-
+            txtRole.Text = Session.IsAdmin ? "Администратор" : "Менеджер";
             LoadFilters();
         }
 
@@ -26,7 +54,7 @@ namespace TeacherScheduleApp
                 {
                     conn.Open();
 
-                    string sqlGroups = "SELECT id, name FROM groups ORDER BY name;";
+                    string sqlGroups = "SELECT id, name FROM groups WHERE is_deleted = FALSE ORDER BY name;";
                     NpgsqlDataAdapter adapterG = new NpgsqlDataAdapter(sqlGroups, conn);
                     DataTable dtG = new DataTable();
                     adapterG.Fill(dtG);
@@ -41,7 +69,7 @@ namespace TeacherScheduleApp
                     cmbGroupFilter.SelectedValuePath = "id";
                     cmbGroupFilter.SelectedIndex = 0;
 
-                    string sqlTeachers = "SELECT id, full_name FROM teachers ORDER BY full_name;";
+                    string sqlTeachers = "SELECT id, full_name FROM teachers WHERE is_deleted = FALSE ORDER BY full_name;";
                     NpgsqlDataAdapter adapterT = new NpgsqlDataAdapter(sqlTeachers, conn);
                     DataTable dtT = new DataTable();
                     adapterT.Fill(dtT);
@@ -57,7 +85,10 @@ namespace TeacherScheduleApp
                     cmbTeacherFilter.SelectedIndex = 0;
                 }
             }
-            catch (Exception ex) { MessageBox.Show("Ошибка загрузки фильтров: " + ex.Message); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки фильтров: " + ex.Message);
+            }
         }
 
         private void cmbGroupFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -74,6 +105,7 @@ namespace TeacherScheduleApp
 
         private void btnLoadData_Click(object sender, RoutedEventArgs e)
         {
+            LoadFilters();
             LoadData();
             LoadAssessments();
         }
@@ -106,7 +138,7 @@ namespace TeacherScheduleApp
                     int groupId = cmbGroupFilter.SelectedValue != null ? Convert.ToInt32(cmbGroupFilter.SelectedValue) : 0;
                     int teacherId = cmbTeacherFilter.SelectedValue != null ? Convert.ToInt32(cmbTeacherFilter.SelectedValue) : 0;
 
-                    string whereClause = " WHERE 1=1 ";
+                    string whereClause = " WHERE 1=1 AND s.is_deleted = FALSE ";
                     if (groupId > 0) whereClause += " AND s.group_id = " + groupId;
                     if (teacherId > 0) whereClause += " AND s.teacher_id = " + teacherId;
 
@@ -121,8 +153,12 @@ namespace TeacherScheduleApp
                             s.day_of_week AS ""DayOfWeek"",
                             s.lesson_date AS ""Дата"",
                             s.start_time AS ""StartTime"",
+                            s.end_time AS ""EndTime"",
                             TO_CHAR(s.start_time, 'HH24:MI') || ' - ' || TO_CHAR(s.end_time, 'HH24:MI') AS ""Время"",
-                            s.status AS ""Статус""
+                            s.status AS ""Статус"",
+                            s.teacher_id AS ""TeacherId"",
+                            s.group_id AS ""GroupId"",
+                            s.classroom_id AS ""ClassroomId""
                         FROM schedule s
                         JOIN teachers t ON s.teacher_id = t.id
                         JOIN subjects sub ON s.subject_id = sub.id
@@ -138,7 +174,10 @@ namespace TeacherScheduleApp
                     if (rbGrid.IsChecked == true) DrawWeekGrid();
                 }
             }
-            catch (Exception ex) { MessageBox.Show("Ошибка загрузки: " + ex.Message); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки: " + ex.Message);
+            }
         }
 
         private void DrawWeekGrid()
@@ -150,57 +189,123 @@ namespace TeacherScheduleApp
             WeekGrid.ColumnDefinitions.Clear();
 
             WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
-            for (int i = 0; i < 6; i++) WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int i = 0; i < 6; i++)
+                WeekGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(60) });
-            string[] times = { "09:00 - 10:30", "10:40 - 12:10", "12:40 - 14:10", "14:20 - 15:50", "16:00 - 17:30" };
-            for (int i = 0; i < times.Length; i++) WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(100) });
+            for (int i = 0; i < timeSlots.Length; i++)
+                WeekGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(105) });
 
-            Border timeHeader = new Border { Background = (Brush)new BrushConverter().ConvertFrom("#F3F4F6"), BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
-            TextBlock timeText = new TextBlock { Text = "Время", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Bold, Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280") };
+            Brush headerBg = (Brush)new BrushConverter().ConvertFrom("#F3F4F6");
+            Brush borderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB");
+
+            Border timeHeader = new Border { Background = headerBg, BorderBrush = borderBrush, BorderThickness = new Thickness(0, 0, 1, 1) };
+            TextBlock timeText = new TextBlock
+            {
+                Text = "Время",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                FontWeight = FontWeights.Bold,
+                Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280")
+            };
             timeHeader.Child = timeText;
-            Grid.SetRow(timeHeader, 0); Grid.SetColumn(timeHeader, 0);
+            Grid.SetRow(timeHeader, 0);
+            Grid.SetColumn(timeHeader, 0);
             WeekGrid.Children.Add(timeHeader);
 
             DateTime today = DateTime.Today;
             int diff = (7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7;
-            DateTime monday = today.AddDays(-1 * diff);
+            currentMonday = today.AddDays(-1 * diff);
             string[] dayNames = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб" };
 
             for (int i = 0; i < 6; i++)
             {
-                DateTime currentDate = monday.AddDays(i);
-                Border dayHeader = new Border { Background = (Brush)new BrushConverter().ConvertFrom("#F3F4F6"), BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
+                DateTime currentDate = currentMonday.AddDays(i);
+                Border dayHeader = new Border { Background = headerBg, BorderBrush = borderBrush, BorderThickness = new Thickness(0, 0, 1, 1) };
                 StackPanel sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
-                sp.Children.Add(new TextBlock { Text = dayNames[i], FontWeight = FontWeights.Bold, Foreground = (Brush)new BrushConverter().ConvertFrom("#374151"), HorizontalAlignment = HorizontalAlignment.Center });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = dayNames[i],
+                    FontWeight = FontWeights.Bold,
+                    Foreground = (Brush)new BrushConverter().ConvertFrom("#374151"),
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
 
-                if (currentDate.Date == today.Date)
-                    sp.Children.Add(new TextBlock { Text = currentDate.ToString("dd.MM.yyyy"), Foreground = (Brush)new BrushConverter().ConvertFrom("#EF4444"), FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
-                else
-                    sp.Children.Add(new TextBlock { Text = currentDate.ToString("dd.MM.yyyy"), Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280"), HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = currentDate.ToString("dd.MM.yyyy"),
+                    Foreground = currentDate.Date == today.Date
+                        ? (Brush)new BrushConverter().ConvertFrom("#EF4444")
+                        : (Brush)new BrushConverter().ConvertFrom("#6B7280"),
+                    FontWeight = currentDate.Date == today.Date ? FontWeights.Bold : FontWeights.Normal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    FontSize = 11
+                });
 
                 dayHeader.Child = sp;
-                Grid.SetRow(dayHeader, 0); Grid.SetColumn(dayHeader, i + 1);
+                Grid.SetRow(dayHeader, 0);
+                Grid.SetColumn(dayHeader, i + 1);
                 WeekGrid.Children.Add(dayHeader);
             }
 
-            for (int i = 0; i < times.Length; i++)
+            for (int i = 0; i < timeSlots.Length; i++)
             {
-                Border b = new Border { BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1), Background = (Brush)new BrushConverter().ConvertFrom("#F9FAFB") };
-                TextBlock tb = new TextBlock { Text = times[i], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 12, Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280") };
+                Border b = new Border
+                {
+                    BorderBrush = borderBrush,
+                    BorderThickness = new Thickness(0, 0, 1, 1),
+                    Background = (Brush)new BrushConverter().ConvertFrom("#F9FAFB")
+                };
+                TextBlock tb = new TextBlock
+                {
+                    Text = timeSlots[i],
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontSize = 12,
+                    Foreground = (Brush)new BrushConverter().ConvertFrom("#6B7280")
+                };
                 b.Child = tb;
-                Grid.SetRow(b, i + 1); Grid.SetColumn(b, 0);
+                Grid.SetRow(b, i + 1);
+                Grid.SetColumn(b, 0);
                 WeekGrid.Children.Add(b);
             }
 
-            for (int r = 1; r <= times.Length; r++)
+            StackPanel[,] cellPanels = new StackPanel[timeSlots.Length, 6];
+
+            for (int r = 0; r < timeSlots.Length; r++)
             {
-                for (int c = 1; c <= 6; c++)
+                for (int c = 0; c < 6; c++)
                 {
-                    Border b = new Border { BorderBrush = (Brush)new BrushConverter().ConvertFrom("#E5E7EB"), BorderThickness = new Thickness(0, 0, 1, 1) };
-                    Grid.SetRow(b, r); Grid.SetColumn(b, c);
-                    WeekGrid.Children.Add(b);
+                    StackPanel cellPanel = new StackPanel { Margin = new Thickness(2) };
+                    cellPanels[r, c] = cellPanel;
+
+                    ScrollViewer sv = new ScrollViewer
+                    {
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                        Content = cellPanel,
+                        Focusable = false
+                    };
+
+                    Border cell = new Border
+                    {
+                        BorderBrush = borderBrush,
+                        BorderThickness = new Thickness(0, 0, 1, 1),
+                        AllowDrop = true,
+                        ClipToBounds = true,
+                        Background = Brushes.Transparent,
+                        Tag = new Tuple<int, int>(r, c),
+                        Child = sv
+                    };
+                    cell.DragEnter += Cell_DragEnter;
+                    cell.DragLeave += Cell_DragLeave;
+                    cell.DragOver += Cell_DragOver;
+                    cell.Drop += Cell_Drop;
+
+                    Grid.SetRow(cell, r + 1);
+                    Grid.SetColumn(cell, c + 1);
+                    WeekGrid.Children.Add(cell);
                 }
             }
 
@@ -208,38 +313,282 @@ namespace TeacherScheduleApp
             foreach (DataRowView row in view)
             {
                 int dayOfWeek = Convert.ToInt32(row["DayOfWeek"]);
-                if (dayOfWeek > 6) continue;
+                if (dayOfWeek < 1 || dayOfWeek > 6) continue;
 
-                TimeSpan startTime = ((TimeSpan)row["StartTime"]);
-                int rowIdx = -1;
+                TimeSpan startTime = (TimeSpan)row["StartTime"];
+                int slotIndex = GetSlotIndex(startTime);
 
-                if (startTime.Hours == 9) rowIdx = 1;
-                else if (startTime.Hours == 10) rowIdx = 2;
-                else if (startTime.Hours == 12 || startTime.Hours == 13) rowIdx = 3;
-                else if (startTime.Hours == 14 || startTime.Hours == 15) rowIdx = 4;
-                else if (startTime.Hours >= 16) rowIdx = 5;
-                else rowIdx = 1;
+                LessonCardTag cardTag = new LessonCardTag
+                {
+                    Id = Convert.ToInt32(row["ID"]),
+                    TeacherId = Convert.ToInt32(row["TeacherId"]),
+                    GroupId = Convert.ToInt32(row["GroupId"]),
+                    ClassroomId = row["ClassroomId"] == DBNull.Value ? 0 : Convert.ToInt32(row["ClassroomId"]),
+                    LessonDate = Convert.ToDateTime(row["Дата"]),
+                    StartTime = (TimeSpan)row["StartTime"],
+                    EndTime = (TimeSpan)row["EndTime"]
+                };
 
                 Border card = new Border
                 {
-                    CornerRadius = new CornerRadius(6),
-                    Margin = new Thickness(2),
-                    Padding = new Thickness(5),
+                    CornerRadius = new CornerRadius(5),
+                    Margin = new Thickness(1),
+                    Padding = new Thickness(4, 2, 4, 2),
                     Background = new SolidColorBrush(Color.FromRgb(224, 231, 255)),
                     BorderBrush = new SolidColorBrush(Color.FromRgb(79, 70, 229)),
-                    BorderThickness = new Thickness(2, 0, 0, 0)
+                    BorderThickness = new Thickness(2, 0, 0, 0),
+                    Cursor = Cursors.Hand,
+                    Tag = cardTag,
+                    ToolTip = row["Предмет"].ToString() + "\n" +
+                              row["Группа"].ToString() + " • ауд. " + row["Аудитория"].ToString()
                 };
 
                 StackPanel sp = new StackPanel();
-                sp.Children.Add(new TextBlock { Text = row["Предмет"].ToString(), FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(67, 56, 202)), TextWrapping = TextWrapping.Wrap, FontSize = 11 });
-                sp.Children.Add(new TextBlock { Text = row["Группа"].ToString(), Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)), FontSize = 10, Margin = new Thickness(0, 2, 0, 0) });
-                sp.Children.Add(new TextBlock { Text = "ауд. " + row["Аудитория"].ToString(), Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)), FontSize = 10 });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = row["Предмет"].ToString(),
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(55, 48, 163)),
+                    FontSize = 10.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = row["Группа"].ToString() + " • " + row["Аудитория"].ToString(),
+                    Foreground = new SolidColorBrush(Color.FromRgb(107, 114, 128)),
+                    FontSize = 9.5,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(0, 1, 0, 0)
+                });
 
                 card.Child = sp;
 
-                Grid.SetRow(card, rowIdx);
-                Grid.SetColumn(card, dayOfWeek);
-                WeekGrid.Children.Add(card);
+                ContextMenu cardMenu = new ContextMenu();
+                MenuItem menuEdit = new MenuItem { Header = "Редактировать" };
+                menuEdit.Click += (s, args) =>
+                {
+                    LessonEditWindow w = new LessonEditWindow(cardTag.Id);
+                    w.Owner = this;
+                    if (w.ShowDialog() == true) LoadData();
+                };
+                cardMenu.Items.Add(menuEdit);
+
+                if (Session.IsManager)
+                {
+                    MenuItem menuDelete = new MenuItem { Header = "Удалить" };
+                    menuDelete.Click += (s, args) => DeleteLesson(cardTag.Id);
+                    cardMenu.Items.Add(menuDelete);
+                }
+
+                card.ContextMenu = cardMenu;
+
+                card.MouseLeftButtonDown += Card_MouseLeftButtonDown;
+                card.MouseMove += Card_MouseMove;
+
+                cellPanels[slotIndex, dayOfWeek - 1].Children.Add(card);
+            }
+        }
+
+        private bool TryParseSlot(string slot, out TimeSpan start, out TimeSpan end)
+        {
+            start = TimeSpan.Zero;
+            end = TimeSpan.Zero;
+            string[] parts = slot.Split(new[] { '-' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 2) return false;
+
+            return TimeSpan.TryParseExact(parts[0].Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out start)
+                && TimeSpan.TryParseExact(parts[1].Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out end)
+                && end > start;
+        }
+
+        private int GetSlotIndex(TimeSpan startTime)
+        {
+            for (int i = 0; i < timeSlots.Length; i++)
+            {
+                if (TryParseSlot(timeSlots[i], out TimeSpan slotStart, out _) && startTime == slotStart)
+                    return i;
+            }
+
+            int minutes = (int)startTime.TotalMinutes;
+            if (minutes < 10 * 60 + 20) return 0;
+            if (minutes < 12 * 60 + 20) return 1;
+            if (minutes < 14 * 60) return 2;
+            if (minutes < 15 * 60 + 50) return 3;
+            return 4;
+        }
+
+        private void Card_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed) return;
+            dragStartPoint = e.GetPosition(null);
+            draggedCard = (sender as Border)?.Tag as LessonCardTag;
+        }
+
+        private void Card_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || draggedCard == null) return;
+
+            Border card = sender as Border;
+            if (card == null) return;
+
+            Point pos = e.GetPosition(null);
+            if (Math.Abs(pos.X - dragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                Math.Abs(pos.Y - dragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+
+            try
+            {
+                card.Opacity = 0.6;
+                DataObject data = new DataObject("LessonCardTag", draggedCard);
+                DragDrop.DoDragDrop(card, data, DragDropEffects.Move);
+            }
+            finally
+            {
+                card.Opacity = 1.0;
+                draggedCard = null;
+            }
+        }
+
+        private void Cell_DragEnter(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetDataPresent("LessonCardTag") && sender is Border border)
+                border.Background = new SolidColorBrush(Color.FromRgb(238, 242, 255));
+        }
+
+        private void Cell_DragLeave(object sender, DragEventArgs e)
+        {
+            if (sender is Border border)
+                border.Background = Brushes.Transparent;
+        }
+
+        private void Cell_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent("LessonCardTag")
+                ? DragDropEffects.Move
+                : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void Cell_Drop(object sender, DragEventArgs e)
+        {
+            if (sender is Border border)
+                border.Background = Brushes.Transparent;
+
+            if (!e.Data.GetDataPresent("LessonCardTag")) return;
+
+            LessonCardTag tag = (LessonCardTag)e.Data.GetData("LessonCardTag");
+            Border cell = sender as Border;
+            if (cell == null || cell.Tag == null) return;
+
+            Tuple<int, int> idx = cell.Tag as Tuple<int, int>;
+            if (idx == null) return;
+
+            int slotIndex = idx.Item1;
+            int dayIndex = idx.Item2;
+
+            DateTime newDate = currentMonday.AddDays(dayIndex);
+            if (!TryParseSlot(timeSlots[slotIndex], out TimeSpan newStart, out TimeSpan newEnd)) return;
+
+            if (newDate.Date == tag.LessonDate.Date && newStart == tag.StartTime && newEnd == tag.EndTime)
+                return;
+
+            MoveLesson(tag, newDate, newStart, newEnd);
+            e.Handled = true;
+        }
+
+        private void MoveLesson(LessonCardTag tag, DateTime newDate, TimeSpan newStart, TimeSpan newEnd)
+        {
+            try
+            {
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+
+                    List<int> groupIds = new List<int> { tag.GroupId };
+                    using (NpgsqlCommand cmd = new NpgsqlCommand(
+                        "SELECT group_id FROM schedule_additional_groups WHERE schedule_id=@id;", conn))
+                    {
+                        cmd.Parameters.AddWithValue("id", tag.Id);
+                        using (NpgsqlDataReader reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                                groupIds.Add(Convert.ToInt32(reader["group_id"]));
+                        }
+                    }
+
+                    const string conflictSql = @"
+                        SELECT COUNT(*) FROM schedule s
+                        WHERE s.lesson_date=@date AND s.status <> 'отменено' AND s.is_deleted = FALSE
+                          AND s.id <> @id
+                          AND s.start_time < @end_time AND s.end_time > @start_time
+                          AND (
+                              s.teacher_id=@teacher_id
+                              OR s.classroom_id=@classroom_id
+                              OR s.group_id = ANY(@group_ids)
+                              OR EXISTS (
+                                  SELECT 1 FROM schedule_additional_groups sag
+                                  WHERE sag.schedule_id=s.id AND sag.group_id = ANY(@group_ids)
+                              )
+                          );";
+
+                    using (NpgsqlCommand conflict = new NpgsqlCommand(conflictSql, conn))
+                    {
+                        conflict.Parameters.AddWithValue("date", newDate);
+                        conflict.Parameters.AddWithValue("start_time", newStart);
+                        conflict.Parameters.AddWithValue("end_time", newEnd);
+                        conflict.Parameters.AddWithValue("teacher_id", tag.TeacherId);
+                        conflict.Parameters.AddWithValue("classroom_id", tag.ClassroomId);
+                        conflict.Parameters.AddWithValue("group_ids", groupIds.ToArray());
+                        conflict.Parameters.AddWithValue("id", tag.Id);
+
+                        if (Convert.ToInt32(conflict.ExecuteScalar()) > 0)
+                        {
+                            MessageBox.Show(
+                                "Нельзя переместить пару: конфликт по времени (преподаватель, группа или аудитория заняты).",
+                                "Конфликт расписания",
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
+                            return;
+                        }
+                    }
+
+                    decimal hours = Math.Round(
+                        Convert.ToDecimal((newEnd - newStart).TotalMinutes) / 45m,
+                        1,
+                        MidpointRounding.AwayFromZero);
+
+                    int dayOfWeek = newDate.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)newDate.DayOfWeek;
+                    int weekNumber = CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(
+                        newDate,
+                        CalendarWeekRule.FirstFourDayWeek,
+                        DayOfWeek.Monday);
+
+                    using (NpgsqlCommand upd = new NpgsqlCommand(@"
+                        UPDATE schedule
+                        SET lesson_date=@date,
+                            day_of_week=@dow,
+                            start_time=@start,
+                            end_time=@end,
+                            hours_count=@hours,
+                            week_number=@week
+                        WHERE id=@id;", conn))
+                    {
+                        upd.Parameters.AddWithValue("date", newDate);
+                        upd.Parameters.AddWithValue("dow", dayOfWeek);
+                        upd.Parameters.AddWithValue("start", newStart);
+                        upd.Parameters.AddWithValue("end", newEnd);
+                        upd.Parameters.AddWithValue("hours", hours);
+                        upd.Parameters.AddWithValue("week", weekNumber);
+                        upd.Parameters.AddWithValue("id", tag.Id);
+                        upd.ExecuteNonQuery();
+                    }
+                }
+
+                LoadData();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка перемещения: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -259,7 +608,7 @@ namespace TeacherScheduleApp
                         FROM schedule s
                         JOIN groups g ON s.group_id = g.id
                         JOIN subjects sub ON s.subject_id = sub.id
-                        WHERE sub.assessment_type IN ('Зачёт', 'Экзамен')
+                        WHERE sub.assessment_type IN ('Зачёт', 'Экзамен') AND s.is_deleted = FALSE
                         ORDER BY s.lesson_date;";
 
                     NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
@@ -268,26 +617,85 @@ namespace TeacherScheduleApp
                     AssessmentsDataGrid.ItemsSource = dt.DefaultView;
                 }
             }
-            catch (Exception ex) { MessageBox.Show("Ошибка при загрузке зачётов: " + ex.Message); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка при загрузке зачётов: " + ex.Message);
+            }
+        }
+
+        private void btnRowEdit_Click(object sender, RoutedEventArgs e)
+        {
+            Button btn = sender as Button;
+            if (btn != null && btn.Tag != null)
+            {
+                int scheduleId = Convert.ToInt32(btn.Tag);
+                LessonEditWindow w = new LessonEditWindow(scheduleId);
+                w.Owner = this;
+                if (w.ShowDialog() == true) LoadData();
+            }
         }
 
         private void btnRowDone_Click(object sender, RoutedEventArgs e)
         {
             Button btn = sender as Button;
             if (btn != null && btn.Tag != null)
-            {
-                int scheduleId = Convert.ToInt32(btn.Tag);
-                ChangeStatus(scheduleId, "проведено");
-            }
+                ChangeStatus(Convert.ToInt32(btn.Tag), "проведено");
         }
 
         private void btnRowCancel_Click(object sender, RoutedEventArgs e)
         {
             Button btn = sender as Button;
             if (btn != null && btn.Tag != null)
+                ChangeStatus(Convert.ToInt32(btn.Tag), "отменено");
+        }
+
+        private void btnRowDelete_Click(object sender, RoutedEventArgs e)
+        {
+            if (!Session.IsManager)
             {
-                int scheduleId = Convert.ToInt32(btn.Tag);
-                ChangeStatus(scheduleId, "отменено");
+                MessageBox.Show("Удаление пар доступно только менеджеру.", "Доступ запрещён",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            Button btn = sender as Button;
+            if (btn != null && btn.Tag != null)
+                DeleteLesson(Convert.ToInt32(btn.Tag));
+        }
+
+        private void DeleteLesson(int scheduleId)
+        {
+            if (!Session.IsManager)
+            {
+                MessageBox.Show("Удаление пар доступно только менеджеру.", "Доступ запрещён",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (MessageBox.Show(
+                    "Удалить выбранную пару из расписания? Запись попадёт в корзину, администратор сможет её восстановить.",
+                    "Подтверждение",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
+                {
+                    conn.Open();
+                    using (NpgsqlCommand cmd = new NpgsqlCommand(
+                        "UPDATE schedule SET is_deleted = TRUE WHERE id = @id;", conn))
+                    {
+                        cmd.Parameters.AddWithValue("id", scheduleId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                LoadData();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка при удалении пары: " + ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -298,7 +706,8 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                 {
                     conn.Open();
-                    using (NpgsqlCommand cmd = new NpgsqlCommand("UPDATE schedule SET status = @status WHERE id = @id", conn))
+                    using (NpgsqlCommand cmd = new NpgsqlCommand(
+                        "UPDATE schedule SET status = @status WHERE id = @id AND is_deleted = FALSE", conn))
                     {
                         cmd.Parameters.AddWithValue("status", newStatus);
                         cmd.Parameters.AddWithValue("id", id);
@@ -307,7 +716,10 @@ namespace TeacherScheduleApp
                 }
                 LoadData();
             }
-            catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка: " + ex.Message);
+            }
         }
 
         private void btnLoadWorkload_Click(object sender, RoutedEventArgs e)
@@ -317,38 +729,102 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                 {
                     conn.Open();
-                    string sql = @"SELECT t.full_name AS ""Преподаватель"", COALESCE(SUM(s.hours_count), 0) AS ""Всего_часов"" FROM teachers t LEFT JOIN schedule s ON t.id = s.teacher_id GROUP BY t.id, t.full_name ORDER BY ""Всего_часов"" DESC;";
+                    string sql = @"
+                        SELECT 
+                            t.full_name AS ""Преподаватель"",
+                            COALESCE(SUM(s.hours_count), 0) AS ""Всего_часов""
+                        FROM teachers t
+                        LEFT JOIN schedule s ON t.id = s.teacher_id AND s.is_deleted = FALSE
+                        WHERE t.is_deleted = FALSE
+                        GROUP BY t.id, t.full_name
+                        ORDER BY ""Всего_часов"" DESC;";
+
                     NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, conn);
                     DataTable dt = new DataTable();
                     adapter.Fill(dt);
                     WorkloadDataGrid.ItemsSource = dt.DefaultView;
                 }
             }
-            catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка: " + ex.Message);
+            }
         }
 
-        private void btnOpenTeachers_Click(object sender, RoutedEventArgs e) { try { new TeachersListWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnOpenGroups_Click(object sender, RoutedEventArgs e) { try { new GroupsWindow().ShowDialog(); LoadFilters(); LoadData(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnClassrooms_Click(object sender, RoutedEventArgs e) { try { new ClassroomsWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnSubjects_Click(object sender, RoutedEventArgs e) { try { new SubjectsWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnHolidays_Click(object sender, RoutedEventArgs e) { try { new HolidaysWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnGroupLoad_Click(object sender, RoutedEventArgs e) { try { new GroupSubjectLoadWindow().ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnAddLesson_Click(object sender, RoutedEventArgs e) { try { new LessonEditWindow().ShowDialog(); LoadData(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
-        private void btnAddTeacher_Click(object sender, RoutedEventArgs e) { try { new TeacherEditWindow(0).ShowDialog(); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
+        private void btnOpenTeachers_Click(object sender, RoutedEventArgs e)
+        {
+            try { new TeachersListWindow().ShowDialog(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnOpenGroups_Click(object sender, RoutedEventArgs e)
+        {
+            try { new GroupsWindow().ShowDialog(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnClassrooms_Click(object sender, RoutedEventArgs e)
+        {
+            try { new ClassroomsWindow().ShowDialog(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnSubjects_Click(object sender, RoutedEventArgs e)
+        {
+            try { new SubjectsWindow().ShowDialog(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnHolidays_Click(object sender, RoutedEventArgs e)
+        {
+            try { new HolidaysWindow().ShowDialog(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnGroupLoad_Click(object sender, RoutedEventArgs e)
+        {
+            try { new GroupSubjectLoadWindow().ShowDialog(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnAddLesson_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                new LessonEditWindow().ShowDialog();
+                LoadData();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
+
+        private void btnAddTeacher_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                new TeacherEditWindow(0).ShowDialog();
+                LoadFilters();
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
 
         private void btnMarkAll_Click(object sender, RoutedEventArgs e) => ChangeAllStatus("проведено");
         private void btnCancelAll_Click(object sender, RoutedEventArgs e) => ChangeAllStatus("отменено");
 
         private void ChangeAllStatus(string newStatus)
         {
-            if (MessageBox.Show("Вы уверены, что хотите изменить статус у ВСЕХ пар?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            if (MessageBox.Show(
+                    "Вы уверены, что хотите изменить статус у ВСЕХ пар?",
+                    "Подтверждение",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question) == MessageBoxResult.Yes)
             {
                 try
                 {
                     using (NpgsqlConnection conn = new NpgsqlConnection(connectionString))
                     {
                         conn.Open();
-                        using (NpgsqlCommand cmd = new NpgsqlCommand("UPDATE schedule SET status = @status", conn))
+                        using (NpgsqlCommand cmd = new NpgsqlCommand(
+                            "UPDATE schedule SET status = @status WHERE is_deleted = FALSE", conn))
                         {
                             cmd.Parameters.AddWithValue("status", newStatus);
                             cmd.ExecuteNonQuery();
@@ -356,7 +832,10 @@ namespace TeacherScheduleApp
                     }
                     LoadData();
                 }
-                catch (Exception ex) { MessageBox.Show("Ошибка: " + ex.Message); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Ошибка: " + ex.Message);
+                }
             }
         }
     }

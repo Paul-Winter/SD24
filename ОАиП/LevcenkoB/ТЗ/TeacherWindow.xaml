@@ -1,7 +1,7 @@
 ﻿<Window x:Class="TeacherScheduleApp.TeacherWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Профиль преподавателя" Height="600" Width="650"
+        Title="Профиль преподавателя" Height="620" Width="680"
         Background="#F4F7F6" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
     <Grid Margin="20">
         <Grid.RowDefinitions>
@@ -14,8 +14,12 @@
             <StackPanel>
                 <TextBlock x:Name="txtName" Text="ФИО Преподавателя" Foreground="White" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="txtEmail" Text="Email: " Foreground="#E0E0E0" FontSize="14" HorizontalAlignment="Center" Margin="0,5,0,0"/>
-                <Button Content="✏ Редактировать преподавателя" Width="250" Margin="0,10,0,0"
-                        Background="#6D28D9" HorizontalAlignment="Center" Click="btnEditTeacher_Click"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+                    <Button x:Name="btnEditTeacher" Content="✏ Редактировать преподавателя" Width="240" Margin="0,0,10,0"
+                            Background="#6D28D9" Foreground="White" BorderThickness="0" Click="btnEditTeacher_Click"/>
+                    <Button x:Name="btnDismissTeacher" Content="Уволить" Width="120"
+                            Background="#DC3545" Foreground="White" BorderThickness="0" Click="btnDismissTeacher_Click"/>
+                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -69,7 +73,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <TextBlock Text="Востребован по предметам:" FontWeight="Bold" FontSize="16" Margin="15,15,0,5" Foreground="#8E24AA"/>
-                <DataGrid x:Name="SubjectsGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" 
+                <DataGrid x:Name="SubjectsGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True"
                           Background="Transparent" BorderThickness="0" RowHeaderWidth="0" Margin="15,0,15,15"/>
             </Grid>
         </Border>

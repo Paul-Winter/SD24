@@ -27,7 +27,9 @@ namespace TeacherScheduleApp
                 {
                     connection.Open();
                     const string sql = @"SELECT id, holiday_date AS ""Дата"", title AS ""Название"", day_type AS ""Тип""
-                                         FROM holidays ORDER BY holiday_date;";
+                                         FROM holidays
+                                         WHERE is_deleted = FALSE
+                                         ORDER BY holiday_date;";
                     using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, connection))
                     {
                         DataTable table = new DataTable();
@@ -95,16 +97,19 @@ namespace TeacherScheduleApp
             }
             ComboBoxItem selected = DayTypeComboBox.SelectedItem as ComboBoxItem;
             string dayType = selected == null ? "Праздник" : Convert.ToString(selected.Content);
+            DateTime date = HolidayDatePicker.SelectedDate.Value.Date;
 
             try
             {
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    const string duplicateSql = @"SELECT COUNT(*) FROM holidays WHERE holiday_date=@date AND id<>@id;";
+
+                    const string duplicateSql = @"SELECT COUNT(*) FROM holidays
+                                                  WHERE holiday_date=@date AND id<>@id AND is_deleted = FALSE;";
                     using (NpgsqlCommand duplicate = new NpgsqlCommand(duplicateSql, connection))
                     {
-                        duplicate.Parameters.AddWithValue("date", HolidayDatePicker.SelectedDate.Value.Date);
+                        duplicate.Parameters.AddWithValue("date", date);
                         duplicate.Parameters.AddWithValue("id", selectedHolidayId);
                         if (Convert.ToInt32(duplicate.ExecuteScalar()) > 0)
                         {
@@ -112,17 +117,63 @@ namespace TeacherScheduleApp
                             return;
                         }
                     }
-                    string sql = selectedHolidayId == 0
-                        ? "INSERT INTO holidays (holiday_date,title,day_type,notes) VALUES (@date,@title,@type,@notes);"
-                        : "UPDATE holidays SET holiday_date=@date,title=@title,day_type=@type,notes=@notes WHERE id=@id;";
-                    using (NpgsqlCommand command = new NpgsqlCommand(sql, connection))
+
+                    if (selectedHolidayId == 0)
                     {
-                        command.Parameters.AddWithValue("date", HolidayDatePicker.SelectedDate.Value.Date);
-                        command.Parameters.AddWithValue("title", title);
-                        command.Parameters.AddWithValue("type", dayType);
-                        command.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
-                        if (selectedHolidayId != 0) command.Parameters.AddWithValue("id", selectedHolidayId);
-                        command.ExecuteNonQuery();
+                        int deletedId = 0;
+                        using (NpgsqlCommand find = new NpgsqlCommand(
+                            "SELECT id FROM holidays WHERE holiday_date=@date AND is_deleted = TRUE LIMIT 1;", connection))
+                        {
+                            find.Parameters.AddWithValue("date", date);
+                            object val = find.ExecuteScalar();
+                            if (val != null && val != DBNull.Value) deletedId = Convert.ToInt32(val);
+                        }
+
+                        if (deletedId != 0)
+                        {
+                            using (NpgsqlCommand restore = new NpgsqlCommand(@"
+                                UPDATE holidays
+                                SET holiday_date=@date, title=@title, day_type=@type, notes=@notes, is_deleted=FALSE
+                                WHERE id=@id;", connection))
+                            {
+                                restore.Parameters.AddWithValue("date", date);
+                                restore.Parameters.AddWithValue("title", title);
+                                restore.Parameters.AddWithValue("type", dayType);
+                                restore.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
+                                restore.Parameters.AddWithValue("id", deletedId);
+                                restore.ExecuteNonQuery();
+                            }
+                            LoadHolidays();
+                            NewButton_Click(null, null);
+                            MessageBox.Show("Запись календаря восстановлена из корзины и обновлена.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+                            return;
+                        }
+
+                        using (NpgsqlCommand command = new NpgsqlCommand(@"
+                            INSERT INTO holidays (holiday_date,title,day_type,notes)
+                            VALUES (@date,@title,@type,@notes);", connection))
+                        {
+                            command.Parameters.AddWithValue("date", date);
+                            command.Parameters.AddWithValue("title", title);
+                            command.Parameters.AddWithValue("type", dayType);
+                            command.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (NpgsqlCommand command = new NpgsqlCommand(@"
+                            UPDATE holidays
+                            SET holiday_date=@date, title=@title, day_type=@type, notes=@notes
+                            WHERE id=@id;", connection))
+                        {
+                            command.Parameters.AddWithValue("date", date);
+                            command.Parameters.AddWithValue("title", title);
+                            command.Parameters.AddWithValue("type", dayType);
+                            command.Parameters.AddWithValue("notes", string.IsNullOrWhiteSpace(NotesTextBox.Text) ? (object)DBNull.Value : NotesTextBox.Text.Trim());
+                            command.Parameters.AddWithValue("id", selectedHolidayId);
+                            command.ExecuteNonQuery();
+                        }
                     }
                 }
                 LoadHolidays();
@@ -142,14 +193,15 @@ namespace TeacherScheduleApp
                 MessageBox.Show("Выберите запись.", "Удаление", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            if (MessageBox.Show("Удалить выбранную запись?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (MessageBox.Show("Переместить выбранную запись в корзину?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
             try
             {
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    using (NpgsqlCommand command = new NpgsqlCommand("DELETE FROM holidays WHERE id=@id;", connection))
+                    using (NpgsqlCommand command = new NpgsqlCommand(
+                        "UPDATE holidays SET is_deleted = TRUE WHERE id=@id;", connection))
                     {
                         command.Parameters.AddWithValue("id", selectedHolidayId);
                         command.ExecuteNonQuery();
@@ -157,6 +209,7 @@ namespace TeacherScheduleApp
                 }
                 LoadHolidays();
                 NewButton_Click(null, null);
+                MessageBox.Show("Запись перемещена в корзину.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {

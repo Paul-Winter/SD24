@@ -26,7 +26,9 @@ namespace TeacherScheduleApp
                 {
                     connection.Open();
                     const string sql = @"SELECT id, name AS ""Название"", assessment_type AS ""Аттестация""
-                                         FROM subjects ORDER BY name;";
+                                         FROM subjects
+                                         WHERE is_deleted = FALSE
+                                         ORDER BY name;";
                     using (NpgsqlDataAdapter adapter = new NpgsqlDataAdapter(sql, connection))
                     {
                         DataTable table = new DataTable();
@@ -81,8 +83,9 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
+
                     const string duplicateSql = @"SELECT COUNT(*) FROM subjects
-                                                  WHERE LOWER(name) = LOWER(@name) AND id <> @id;";
+                                                  WHERE LOWER(name) = LOWER(@name) AND id <> @id AND is_deleted = FALSE;";
                     using (NpgsqlCommand duplicate = new NpgsqlCommand(duplicateSql, connection))
                     {
                         duplicate.Parameters.AddWithValue("name", name);
@@ -94,15 +97,51 @@ namespace TeacherScheduleApp
                         }
                     }
 
-                    string sql = selectedSubjectId == 0
-                        ? "INSERT INTO subjects (name, assessment_type) VALUES (@name, @assessment);"
-                        : "UPDATE subjects SET name=@name, assessment_type=@assessment WHERE id=@id;";
-                    using (NpgsqlCommand command = new NpgsqlCommand(sql, connection))
+                    if (selectedSubjectId == 0)
                     {
-                        command.Parameters.AddWithValue("name", name);
-                        command.Parameters.AddWithValue("assessment", assessment);
-                        if (selectedSubjectId != 0) command.Parameters.AddWithValue("id", selectedSubjectId);
-                        command.ExecuteNonQuery();
+                        int deletedId = 0;
+                        using (NpgsqlCommand find = new NpgsqlCommand(
+                            "SELECT id FROM subjects WHERE LOWER(name)=LOWER(@name) AND is_deleted = TRUE LIMIT 1;", connection))
+                        {
+                            find.Parameters.AddWithValue("name", name);
+                            object val = find.ExecuteScalar();
+                            if (val != null && val != DBNull.Value) deletedId = Convert.ToInt32(val);
+                        }
+
+                        if (deletedId != 0)
+                        {
+                            using (NpgsqlCommand restore = new NpgsqlCommand(
+                                "UPDATE subjects SET name=@name, assessment_type=@assessment, is_deleted=FALSE WHERE id=@id;", connection))
+                            {
+                                restore.Parameters.AddWithValue("name", name);
+                                restore.Parameters.AddWithValue("assessment", assessment);
+                                restore.Parameters.AddWithValue("id", deletedId);
+                                restore.ExecuteNonQuery();
+                            }
+                            LoadSubjects();
+                            NewButton_Click(null, null);
+                            MessageBox.Show("Дисциплина восстановлена из корзины и обновлена.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+                            return;
+                        }
+
+                        using (NpgsqlCommand command = new NpgsqlCommand(
+                            "INSERT INTO subjects (name, assessment_type) VALUES (@name, @assessment);", connection))
+                        {
+                            command.Parameters.AddWithValue("name", name);
+                            command.Parameters.AddWithValue("assessment", assessment);
+                            command.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (NpgsqlCommand command = new NpgsqlCommand(
+                            "UPDATE subjects SET name=@name, assessment_type=@assessment WHERE id=@id;", connection))
+                        {
+                            command.Parameters.AddWithValue("name", name);
+                            command.Parameters.AddWithValue("assessment", assessment);
+                            command.Parameters.AddWithValue("id", selectedSubjectId);
+                            command.ExecuteNonQuery();
+                        }
                     }
                 }
                 LoadSubjects();
@@ -128,18 +167,20 @@ namespace TeacherScheduleApp
                 using (NpgsqlConnection connection = new NpgsqlConnection(connectionString))
                 {
                     connection.Open();
-                    using (NpgsqlCommand check = new NpgsqlCommand("SELECT COUNT(*) FROM schedule WHERE subject_id=@id;", connection))
+                    using (NpgsqlCommand check = new NpgsqlCommand(
+                        "SELECT COUNT(*) FROM schedule WHERE subject_id=@id AND is_deleted = FALSE;", connection))
                     {
                         check.Parameters.AddWithValue("id", selectedSubjectId);
                         if (Convert.ToInt32(check.ExecuteScalar()) > 0)
                         {
-                            MessageBox.Show("Нельзя удалить дисциплину: она уже используется в расписании.", "Удаление запрещено", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            MessageBox.Show("Нельзя удалить дисциплину: она используется в активном расписании.", "Удаление запрещено", MessageBoxButton.OK, MessageBoxImage.Warning);
                             return;
                         }
                     }
-                    if (MessageBox.Show("Удалить выбранную дисциплину?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    if (MessageBox.Show("Переместить выбранную дисциплину в корзину?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                         return;
-                    using (NpgsqlCommand command = new NpgsqlCommand("DELETE FROM subjects WHERE id=@id;", connection))
+                    using (NpgsqlCommand command = new NpgsqlCommand(
+                        "UPDATE subjects SET is_deleted = TRUE WHERE id=@id;", connection))
                     {
                         command.Parameters.AddWithValue("id", selectedSubjectId);
                         command.ExecuteNonQuery();
@@ -147,6 +188,7 @@ namespace TeacherScheduleApp
                 }
                 LoadSubjects();
                 NewButton_Click(null, null);
+                MessageBox.Show("Дисциплина перемещена в корзину.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {

@@ -1,39 +1,44 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Data;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 
 namespace TeacherScheduleApp
 {
-    /// <summary>
-    /// Логика взаимодействия для App.xaml
-    /// </summary>
     public partial class App : Application
     {
-        private void Application_Startup(object sender, StartupEventArgs e)
+        protected override void OnStartup(StartupEventArgs e)
         {
+            base.OnStartup(e);
+
             try
             {
-                DatabaseInitializer.Initialize();
-
-                MainWindow mainWindow = new MainWindow();
-
-                this.MainWindow = mainWindow;
-                mainWindow.Show();
+                DbInitializer.Initialize();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Не удалось подготовить базу данных.\n\n" + ex.Message,
-                    "Ошибка запуска",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-
-                Shutdown();
+                MessageBox.Show("Ошибка инициализации БД:\n" + ex.Message, "Ошибка БД",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(-1);
+                return;
             }
+
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            var roleWindow = new RoleSelectionWindow();
+            if (roleWindow.ShowDialog() != true)
+            {
+                Shutdown();
+                return;
+            }
+
+            Window startWindow;
+            if (Session.IsAdmin)
+                startWindow = new AdminPanelWindow();
+            else
+                startWindow = new MainWindow();
+
+            MainWindow = startWindow;
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            startWindow.Show();
         }
     }
 }
