@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using Npgsql;
 
 namespace TeacherScheduleApp
@@ -44,6 +45,11 @@ namespace TeacherScheduleApp
         private static void CreateSchema(NpgsqlConnection conn)
         {
             const string ddl = @"
+CREATE TABLE IF NOT EXISTS app_meta (
+    key VARCHAR(50) PRIMARY KEY,
+    value VARCHAR(200)
+);
+
 CREATE TABLE IF NOT EXISTS managers (
     id SERIAL PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -71,8 +77,7 @@ CREATE TABLE IF NOT EXISTS teachers (
 CREATE TABLE IF NOT EXISTS subjects (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
-    assessment_type VARCHAR(20) NOT NULL DEFAULT 'Нет'
-        CHECK (assessment_type IN ('Нет', 'Зачёт', 'Экзамен')),
+    assessment_type VARCHAR(50) NOT NULL DEFAULT 'Нет',
     is_deleted BOOLEAN NOT NULL DEFAULT FALSE
 );
 
@@ -148,7 +153,6 @@ CREATE TABLE IF NOT EXISTS grades (
             using (var cmd = new NpgsqlCommand(ddl, conn))
                 cmd.ExecuteNonQuery();
 
-            // Если старая БД уже была без is_deleted — добавим колонки сами
             foreach (string table in new[] { "managers", "groups", "teachers", "subjects", "classrooms", "holidays", "schedule", "group_subject_load" })
             {
                 using (var alter = new NpgsqlCommand(
@@ -156,6 +160,21 @@ CREATE TABLE IF NOT EXISTS grades (
                 {
                     alter.ExecuteNonQuery();
                 }
+            }
+
+            using (var alterSub = new NpgsqlCommand(@"
+ALTER TABLE subjects ALTER COLUMN assessment_type TYPE VARCHAR(50);
+ALTER TABLE subjects DROP CONSTRAINT IF EXISTS subjects_assessment_type_check;
+ALTER TABLE subjects ADD CONSTRAINT subjects_assessment_type_check
+    CHECK (assessment_type IN ('Нет', 'Зачёт', 'Дифференцированный зачёт', 'Курсовая работа', 'Экзамен'));", conn))
+            {
+                alterSub.ExecuteNonQuery();
+            }
+
+            using (var fixCap = new NpgsqlCommand(
+                "UPDATE classrooms SET capacity = 30 WHERE capacity IS NULL OR capacity <= 0;", conn))
+            {
+                fixCap.ExecuteNonQuery();
             }
         }
 
@@ -205,7 +224,7 @@ INSERT INTO subjects (id, name, assessment_type) VALUES
 (3,'Основы программирования','Экзамен'),
 (4,'Математика','Экзамен'),
 (5,'Физика','Экзамен'),
-(6,'Основы языка С++','Зачёт'),
+(6,'Основы языка С++','Дифференцированный зачёт'),
 (7,'Введение в специальность','Нет'),
 (8,'Химия','Нет'),
 (9,'Биология','Зачёт'),
@@ -225,23 +244,164 @@ SELECT setval(pg_get_serial_sequence('classrooms','id'), (SELECT MAX(id) FROM cl
                     cmd.ExecuteNonQuery();
             }
 
-            if (IsEmpty(conn, "schedule"))
+            SeedLoad(conn);
+            SeedSchedule(conn);
+        }
+
+        private static void SeedLoad(NpgsqlConnection conn)
+        {
+            DateTime today = DateTime.Today;
+            string currentYear = today.Month >= 9
+                ? today.Year + "-" + (today.Year + 1)
+                : (today.Year - 1) + "-" + today.Year;
+
+            using (var cmd = new NpgsqlCommand(@"
+INSERT INTO group_subject_load (group_id, subject_id, academic_year, semester, planned_hours, independent_work_hours)
+SELECT g.id, s.id, @year, sem.semester, 120, 20
+FROM groups g
+CROSS JOIN subjects s
+CROSS JOIN (VALUES (1), (2)) AS sem(semester)
+WHERE g.is_deleted = FALSE AND s.is_deleted = FALSE
+ON CONFLICT (group_id, subject_id, academic_year, semester) DO NOTHING;", conn))
             {
+                cmd.Parameters.AddWithValue("year", currentYear);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private static void SeedSchedule(NpgsqlConnection conn)
+        {
+            string seedVersion = "3weeks_v2";
+            string existingVersion = null;
+            using (var checkVer = new NpgsqlCommand(
+                "SELECT value FROM app_meta WHERE key = 'seed_version';", conn))
+            {
+                object val = checkVer.ExecuteScalar();
+                if (val != null && val != DBNull.Value)
+                    existingVersion = Convert.ToString(val);
+            }
+
+            if (existingVersion == seedVersion)
+                return;
+
+            DateTime today = DateTime.Today;
+            int diff = (7 + ((int)today.DayOfWeek - (int)DayOfWeek.Monday)) % 7;
+            DateTime monday = today.Date.AddDays(-diff);
+
+            using (var del = new NpgsqlCommand("DELETE FROM schedule_additional_groups; DELETE FROM schedule;", conn))
+                del.ExecuteNonQuery();
+
+            // (неделя, день 0=Пн..4=Пт, слот 0..3, teacherId, subjectId, groupId, номер ауд., classroomId, тип, статус)
+            var lessons = new (int week, int day, int slot, int teacher, int subject, int group, string roomNum, int roomId, string type, string status)[]
+            {
+                // ================= НЕДЕЛЯ 1 =================
+                // Пн (3)
+                (0, 0, 0, 6, 6, 5, "101", 1, "Лекция", "проведено"),
+                (0, 0, 1, 7, 2, 1, "102", 2, "Практика", "ожидается"),
+                (0, 0, 2, 8, 8, 2, "Хим-1", 6, "Лабораторная", "ожидается"),
+                // Вт (2)
+                (0, 1, 0, 2, 1, 6, "103", 3, "Практика", "ожидается"),
+                (0, 1, 2, 9, 9, 3, "Био-2", 7, "Лекция", "ожидается"),
+                // Ср (3)
+                (0, 2, 0, 4, 4, 4, "203", 5, "Лекция", "ожидается"),
+                (0, 2, 1, 3, 3, 7, "101", 1, "Практика", "ожидается"),
+                (0, 2, 3, 10, 10, 8, "Спортзал", 8, "Практика", "ожидается"),
+                // Чт (3)
+                (0, 3, 0, 1, 6, 1, "101", 1, "Лекция", "ожидается"),
+                (0, 3, 1, 5, 5, 2, "202", 4, "Лекция", "ожидается"),
+                (0, 3, 2, 2, 1, 5, "102", 2, "Практика", "ожидается"),
+                // Пт (3)
+                (0, 4, 0, 7, 7, 3, "103", 3, "Лекция", "ожидается"),
+                (0, 4, 1, 8, 8, 6, "Хим-1", 6, "Практика", "ожидается"),
+                (0, 4, 2, 3, 3, 4, "101", 1, "Лекция", "ожидается"),
+
+                // ================= НЕДЕЛЯ 2 =================
+                // Пн (3)
+                (1, 0, 0, 3, 3, 5, "103", 3, "Лекция", "ожидается"),
+                (1, 0, 1, 5, 5, 1, "203", 5, "Практика", "ожидается"),
+                (1, 0, 3, 2, 1, 8, "102", 2, "Практика", "ожидается"),
+                // Вт (2)
+                (1, 1, 0, 4, 4, 2, "101", 1, "Практика", "ожидается"),
+                (1, 1, 2, 9, 9, 7, "Био-2", 7, "Лабораторная", "ожидается"),
+                // Ср (3)
+                (1, 2, 0, 8, 8, 3, "Хим-1", 6, "Практика", "ожидается"),
+                (1, 2, 1, 6, 6, 6, "203", 5, "Лекция", "ожидается"),
+                (1, 2, 2, 10, 10, 4, "Спортзал", 8, "Практика", "ожидается"),
+                // Чт (3)
+                (1, 3, 0, 1, 2, 5, "101", 1, "Практика", "ожидается"),
+                (1, 3, 1, 7, 7, 2, "102", 2, "Лекция", "ожидается"),
+                (1, 3, 3, 2, 1, 1, "103", 3, "Практика", "ожидается"),
+                // Пт (3)
+                (1, 4, 0, 5, 5, 7, "203", 5, "Лекция", "ожидается"),
+                (1, 4, 1, 3, 6, 8, "101", 1, "Практика", "ожидается"),
+                (1, 4, 2, 9, 9, 3, "Био-2", 7, "Практика", "ожидается"),
+
+                // ================= НЕДЕЛЯ 3 =================
+                // Пн (3)
+                (2, 0, 0, 6, 3, 4, "103", 3, "Лекция", "ожидается"),
+                (2, 0, 1, 4, 4, 5, "203", 5, "Практика", "ожидается"),
+                (2, 0, 2, 10, 10, 2, "Спортзал", 8, "Практика", "ожидается"),
+                // Вт (2)
+                (2, 1, 0, 1, 6, 6, "101", 1, "Лекция", "ожидается"),
+                (2, 1, 1, 8, 8, 1, "Хим-1", 6, "Лабораторная", "ожидается"),
+                // Ср (3)
+                (2, 2, 0, 2, 1, 3, "102", 2, "Практика", "ожидается"),
+                (2, 2, 1, 9, 9, 8, "Био-2", 7, "Лекция", "ожидается"),
+                (2, 2, 3, 7, 2, 7, "101", 1, "Практика", "ожидается"),
+                // Чт (3)
+                (2, 3, 0, 3, 3, 1, "103", 3, "Практика", "ожидается"),
+                (2, 3, 1, 5, 5, 6, "203", 5, "Лекция", "ожидается"),
+                (2, 3, 2, 4, 4, 3, "202", 4, "Лекция", "ожидается"),
+                // Пт (3)
+                (2, 4, 0, 10, 10, 5, "Спортзал", 8, "Практика", "ожидается"),
+                (2, 4, 1, 8, 8, 4, "Хим-1", 6, "Практика", "ожидается"),
+                (2, 4, 2, 1, 2, 2, "101", 1, "Практика", "ожидается"),
+            };
+
+            string[] slotStarts = { "09:00", "10:40", "12:40", "14:20" };
+            string[] slotEnds = { "10:30", "12:10", "14:10", "15:50" };
+
+            foreach (var l in lessons)
+            {
+                DateTime date = monday.AddDays(l.week * 7 + l.day);
+                TimeSpan start = TimeSpan.Parse(slotStarts[l.slot]);
+                TimeSpan end = TimeSpan.Parse(slotEnds[l.slot]);
+                int dayOfWeek = date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek;
+                int weekNumber = CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(
+                    date, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+
                 using (var cmd = new NpgsqlCommand(@"
 INSERT INTO schedule
-(id, teacher_id, subject_id, group_id, auditorium_number, classroom_id,
- day_of_week, lesson_date, start_time, end_time, status, is_teacher_present,
- hours_count, lesson_type, week_number)
+(teacher_id, subject_id, group_id, auditorium_number, classroom_id,
+ day_of_week, lesson_date, start_time, end_time, status,
+ is_teacher_present, hours_count, lesson_type, week_number)
 VALUES
-(1,6,6,5,'101',1,1,'2024-05-20','09:00','10:30','проведено',TRUE,2.0,'Лекция',1),
-(2,7,7,1,'102',2,1,'2024-05-20','10:40','12:10','ожидается',FALSE,2.0,'Лекция',1),
-(3,8,8,2,'Хим-1',6,2,'2024-05-21','13:00','14:30','проведено',TRUE,2.0,'Практика',1),
-(4,9,9,6,'Био-2',7,2,'2024-05-21','14:40','16:10','отменено',FALSE,0.0,'Лабораторная',1),
-(5,10,10,3,'Спортзал',8,3,'2024-05-22','09:00','10:30','ожидается',FALSE,2.0,'Лекция',1),
-(6,1,2,7,'101',1,3,'2024-05-22','10:40','12:10','ожидается',FALSE,2.0,'Практика',1),
-(7,3,3,4,'103',3,4,'2024-05-23','13:00','14:30','проведено',TRUE,2.0,'Лекция',1);
-SELECT setval(pg_get_serial_sequence('schedule','id'), (SELECT MAX(id) FROM schedule));", conn))
+(@teacher_id, @subject_id, @group_id, @auditorium_number, @classroom_id,
+ @day_of_week, @lesson_date, @start_time, @end_time, @status,
+ FALSE, 2.0, @lesson_type, @week_number);", conn))
+                {
+                    cmd.Parameters.AddWithValue("teacher_id", l.teacher);
+                    cmd.Parameters.AddWithValue("subject_id", l.subject);
+                    cmd.Parameters.AddWithValue("group_id", l.group);
+                    cmd.Parameters.AddWithValue("auditorium_number", l.roomNum);
+                    cmd.Parameters.AddWithValue("classroom_id", l.roomId);
+                    cmd.Parameters.AddWithValue("day_of_week", dayOfWeek);
+                    cmd.Parameters.AddWithValue("lesson_date", date);
+                    cmd.Parameters.AddWithValue("start_time", start);
+                    cmd.Parameters.AddWithValue("end_time", end);
+                    cmd.Parameters.AddWithValue("status", l.status);
+                    cmd.Parameters.AddWithValue("lesson_type", l.type);
+                    cmd.Parameters.AddWithValue("week_number", weekNumber);
                     cmd.ExecuteNonQuery();
+                }
+            }
+
+            using (var saveVer = new NpgsqlCommand(@"
+INSERT INTO app_meta (key, value) VALUES ('seed_version', @v)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;", conn))
+            {
+                saveVer.Parameters.AddWithValue("v", seedVersion);
+                saveVer.ExecuteNonQuery();
             }
         }
 
@@ -251,4 +411,9 @@ SELECT setval(pg_get_serial_sequence('schedule','id'), (SELECT MAX(id) FROM sche
                 return Convert.ToInt64(cmd.ExecuteScalar()) == 0;
         }
     }
+
+
 }
+
+
+

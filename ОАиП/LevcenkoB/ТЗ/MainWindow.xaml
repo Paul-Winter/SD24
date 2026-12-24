@@ -187,7 +187,18 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <TextBlock Text="Менеджер расписаний ITpot" FontSize="24" FontWeight="Bold" Foreground="#111827" Margin="0,0,0,20"/>
+            <!-- Шапка с заголовком и часами -->
+            <Grid Grid.Row="0" Margin="0,0,0,15">
+                <TextBlock Text="Менеджер расписаний ITpot" FontSize="24" FontWeight="Bold" Foreground="#111827" VerticalAlignment="Center"/>
+
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="txtClock" Text="00:00:00" FontSize="26" FontWeight="Bold" Foreground="#4F46E5" HorizontalAlignment="Right"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="txtDate" Text="01.01.2026, понедельник" FontSize="12" Foreground="#6B7280" Margin="0,0,10,0"/>
+                        <TextBlock Text="v4.4" FontSize="11" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
 
             <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
 
@@ -195,10 +206,11 @@
                     <Grid Margin="0,15,0,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10" VerticalAlignment="Center">
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8" VerticalAlignment="Center">
                             <RadioButton x:Name="rbList" Content="Списком" IsChecked="True" Margin="0,0,15,0" FontSize="14" Checked="View_Changed"/>
                             <RadioButton x:Name="rbGrid" Content="Сеткой (Неделя)" FontSize="14" Checked="View_Changed" Margin="0,0,25,0"/>
 
@@ -209,7 +221,19 @@
                             <ComboBox x:Name="cmbTeacherFilter" Width="200" FontSize="14" Padding="5" SelectionChanged="cmbTeacherFilter_SelectionChanged"/>
                         </StackPanel>
 
-                        <Border x:Name="pnlList" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10" VerticalAlignment="Center">
+                            <Button Content="◀ Пред. неделя" Width="115" Height="30" Background="#E5E7EB" Foreground="#1F2937" BorderThickness="0" Click="PrevWeek_Click" Margin="0,0,8,0" Cursor="Hand"/>
+                            <Border Background="White" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="6" Padding="10,4" Margin="0,0,8,0">
+                                <TextBlock x:Name="txtWeekRange" Text="21.12.2026 — 26.12.2026" FontSize="13" FontWeight="SemiBold" Foreground="#1F2937" VerticalAlignment="Center"/>
+                            </Border>
+                            <Button Content="След. неделя ▶" Width="115" Height="30" Background="#E5E7EB" Foreground="#1F2937" BorderThickness="0" Click="NextWeek_Click" Margin="0,0,8,0" Cursor="Hand"/>
+                            <Button Content="Текущая неделя" Width="125" Height="30" Background="#4F46E5" Foreground="White" BorderThickness="0" Click="TodayWeek_Click" Margin="0,0,16,0" Cursor="Hand"/>
+
+                            <TextBlock Text="Перейти к дате:" VerticalAlignment="Center" FontSize="13" Foreground="#4B5563" Margin="0,0,6,0"/>
+                            <DatePicker x:Name="dpWeekPicker" Width="130" SelectedDateChanged="dpWeekPicker_SelectedDateChanged"/>
+                        </StackPanel>
+
+                        <Border x:Name="pnlList" Grid.Row="2" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1">
                             <DataGrid x:Name="ScheduleDataGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" FontSize="14"
                                       Background="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#F3F4F6"
                                       RowHeaderWidth="0" AlternationCount="2">
@@ -342,7 +366,7 @@
                             </DataGrid>
                         </Border>
 
-                        <Border x:Name="pnlGrid" Grid.Row="1" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1" Visibility="Collapsed">
+                        <Border x:Name="pnlGrid" Grid.Row="2" Background="White" CornerRadius="10" BorderBrush="#E5E7EB" BorderThickness="1" Visibility="Collapsed">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <Grid x:Name="WeekGrid" Margin="10">
                                 </Grid>
@@ -369,15 +393,5 @@
 
             </TabControl>
         </Grid>
-
-        <TextBlock Grid.Column="1"
-                   Text="v4.4"
-                   HorizontalAlignment="Right"
-                   VerticalAlignment="Top"
-                   Margin="0,8,16,0"
-                   FontSize="12"
-                   Foreground="#CBD5E1"
-                   IsHitTestVisible="False"
-                   ToolTip="Версия приложения"/>
     </Grid>
 </Window>
